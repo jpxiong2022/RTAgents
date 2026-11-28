@@ -456,7 +456,11 @@ Final treatment approval always stays in Eclipse.
 **Order.** (1) Server foundation — *done*: REST API + live updates, persistent jobs, Windows sign-in, roles,
 permissions, web-driven review gates and approval chain. (2) Shared client library — *done* (`RTAgents.Client`: API
 client, SignalR client, view-models; API types shared via `RTAgents.Core.Api`). (3) Web dashboard — *done* for
-simulator jobs (`RTAgents.Web`, Blazor WebAssembly served by the server; design tokens in `wwwroot/css/app.css`). (4) Avalonia desktop — imaging-engine milestone first. (5) Physician and CT-simulator views,
+simulator jobs (`RTAgents.Web`, Blazor WebAssembly served by the server; design tokens in `wwwroot/css/app.css`). (4) Avalonia desktop — *started*: `RTAgents.Desktop` (Avalonia 12) with sign-in, job queue and plan review on the
+shared view-models, and the first imaging milestone in 2D — `RTAgents.Imaging` (UI-free: MPR slices, dose resampling
+between grids, window/level, dose wash, marching-squares contours) drawn by an Avalonia `MprView` control (CPU-composed
+slice bitmap + vector overlays on Skia/GPU), verified headless on macOS. Next: DICOM CT/RTDOSE/RTSTRUCT import,
+verification on Windows, and the GPU 3D renderer. (5) Physician and CT-simulator views,
 admin screen for role layouts.
 
 ---

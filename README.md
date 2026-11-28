@@ -55,8 +55,11 @@ Options: `--mode offline|llm`, `--settings FILE`, `--model "<profile>"` (default
 | `RTAgents.Cli` | Demo runner |
 | `RTAgents.Server` | API for the UIs: jobs (SQLite), roles/permissions from AD groups, role dashboards, approval chain, live updates (SignalR); also serves the web dashboard |
 | `RTAgents.Client` | Shared by web and desktop UIs: typed API client, live-update client, MVVM view-models (session, job queue, job detail/review) |
+| `RTAgents.Imaging` | UI-free imaging engine: volumes, MPR slice extraction, dose resampling, window/level, dose wash, isodose/structure contours, synthetic pelvis phantom |
+| `RTAgents.Desktop` | Avalonia desktop app (Windows + macOS): sign-in, job queue, plan review, multiplanar CT/dose/structure viewer |
 | `RTAgents.Web` | Web dashboard (Blazor WebAssembly): role-based widgets — job queue, agent activity, goals, draft plan with DVH chart, approval chain, history, reports, audit |
 | `tests/RTAgents.Tests` | Unit + end-to-end tests (offline) |
+| `tests/RTAgents.Desktop.Tests` | Headless Avalonia UI tests (real Skia rendering; saves screenshots) |
 | `protocols/` | Protocol JSON files (TG-263 names; `PTV` = prescription target) |
 
 ## Server and web dashboard
@@ -85,6 +88,22 @@ chain — the draft plan widget shows the goals table, DVH chart (with goal mark
 - **Storage:** `data/jobs.db` (jobs, events, every review decision with user and time) and `data/runs/<job>/`.
 - **For now:** simulator jobs (offline or LLM agents). Eclipse jobs need patient selection in the UI — use the CLI
   for Eclipse until then. Jobs running when the server stops are marked Interrupted (no resume yet).
+
+## Desktop app (Avalonia)
+
+```bash
+dotnet run --project src/RTAgents.Desktop
+```
+
+Connects to `RTAGENTS_SERVER` (default `http://localhost:5238`; start the server first). Same sign-in, roles, job
+queue and plan review as the web dashboard (shared `RTAgents.Client` view-models), plus an **Imaging** tab: axial,
+coronal and sagittal views of CT with dose colour wash, isodose lines (105/95/80/50/30 %) and structure outlines,
+linked by one crosshair. Wheel = slice, left click/drag = crosshair, right drag = window/level; HU, dose and structure
+under the crosshair are shown below the views. Until DICOM import is added, **Load synthetic phantom** shows a
+synthetic pelvis (not patient data).
+
+Rendering: slices are composed on the CPU (parallel) and drawn by Avalonia/Skia on the GPU; outlines are vector
+geometry. A GPU volume/3D renderer is the next imaging milestone.
 
 ## Planning in Eclipse (ESAPI)
 
@@ -174,7 +193,8 @@ To add another provider, implement `IAgentRunner` (see `src/RTAgents.Llm/Provide
 ## Status
 
 Implemented: everything above, running end to end on the simulator. Server API, shared client library and web
-dashboard done (simulator jobs); Avalonia desktop not started.
+dashboard done (simulator jobs); Avalonia desktop app with plan review and a 2D multiplanar viewer (synthetic phantom;
+DICOM import and 3D next).
 Eclipse: adapter to the AIService bridge implemented and tested against a simulator-backed fake bridge; not yet run
 against a real Eclipse system. Not yet: knowledge-based DVH prediction,
 similar-plan retrieval, web review UI, retrospective benchmark harness. The LLM runners are tested end to end against

@@ -1,0 +1,34 @@
+<!-- RTAgents design tokens: same names and values as the web app (src/RTAgents.Web/wwwroot/css/app.css). -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Bg" Color="#f4f6f8" />
+      <SolidColorBrush x:Key="Surface" Color="#ffffff" />
+      <SolidColorBrush x:Key="Surface2" Color="#f0f3f6" />
+      <SolidColorBrush x:Key="Border" Color="#d9dee4" />
+      <SolidColorBrush x:Key="Text" Color="#1d2733" />
+      <SolidColorBrush x:Key="TextMuted" Color="#5b6876" />
+      <SolidColorBrush x:Key="Accent" Color="#1f6fb2" />
+      <SolidColorBrush x:Key="AccentContrast" Color="#ffffff" />
+      <SolidColorBrush x:Key="Ok" Color="#1e8e4f" />
+      <SolidColorBrush x:Key="Warn" Color="#b7791f" />
+      <SolidColorBrush x:Key="Bad" Color="#c0392b" />
+      <SolidColorBrush x:Key="Highlight" Color="#fff7e0" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Bg" Color="#12171d" />
+      <SolidColorBrush x:Key="Surface" Color="#1b222b" />
+      <SolidColorBrush x:Key="Surface2" Color="#222b36" />
+      <SolidColorBrush x:Key="Border" Color="#2f3a47" />
+      <SolidColorBrush x:Key="Text" Color="#e3e8ee" />
+      <SolidColorBrush x:Key="TextMuted" Color="#98a5b3" />
+      <SolidColorBrush x:Key="Accent" Color="#5aa7e6" />
+      <SolidColorBrush x:Key="AccentContrast" Color="#0d1117" />
+      <SolidColorBrush x:Key="Ok" Color="#3ccf7a" />
+      <SolidColorBrush x:Key="Warn" Color="#e0a83a" />
+      <SolidColorBrush x:Key="Bad" Color="#f06a5b" />
+      <SolidColorBrush x:Key="Highlight" Color="#2b2717" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+  <CornerRadius x:Key="Radius">8</CornerRadius>
+</ResourceDictionary>

@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\RTAgents.Tps.EsapiService\RTAgents.Tps.EsapiService.csproj" />
     <ProjectReference Include="..\..\src\RTAgents.Server\RTAgents.Server.csproj" />
     <ProjectReference Include="..\..\src\RTAgents.Client\RTAgents.Client.csproj" />
+    <ProjectReference Include="..\..\src\RTAgents.Imaging\RTAgents.Imaging.csproj" />
   </ItemGroup>
 
   <ItemGroup>
