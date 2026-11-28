@@ -33,6 +33,13 @@ public interface ITpsSession : IAsyncDisposable
     /// <summary>Save the current plan state (objectives, beams, dose) and return its id.</summary>
     Task<string> SnapshotAsync(string label, CancellationToken ct = default);
     Task RestoreAsync(string snapshotId, CancellationToken ct = default);
+
+    /// <summary>
+    /// False when <see cref="RestoreAsync"/> re-applies objectives and re-optimizes instead of restoring the exact
+    /// dose (a real TPS optimizer is not bit-reproducible). The workflow then re-evaluates the restored plan so the
+    /// report shows what is actually in the TPS.
+    /// </summary>
+    bool RestoreIsExact => true;
 }
 
 public interface ITpsSessionFactory

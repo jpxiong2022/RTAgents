@@ -19,6 +19,41 @@ public sealed class DvhCurve
             throw new ArgumentException($"Structure '{structureId}' has no voxels.", nameof(voxelDosesGy));
     }
 
+    /// <summary>
+    /// Builds a curve from a cumulative DVH as reported by a TPS: (dose Gy, % volume receiving at least that dose).
+    /// The curve is resampled into <paramref name="samples"/> equal-volume dose samples, so every metric
+    /// (Dx%, VxGy, mean, max) is computed the same way as for simulator voxel doses.
+    /// </summary>
+    public static DvhCurve FromCumulative(string structureId, IEnumerable<(double DoseGy, double VolumePercent)> points, int samples = 2000)
+    {
+        var pts = points.Where(p => double.IsFinite(p.DoseGy) && double.IsFinite(p.VolumePercent))
+                        .OrderBy(p => p.DoseGy).ToArray();
+        if (pts.Length < 2) throw new ArgumentException($"Structure '{structureId}': cumulative DVH needs at least 2 points.", nameof(points));
+
+        var doses = new double[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            // Volume level, from hottest (≈0%) to coldest (≈100%).
+            double v = 100.0 * (i + 0.5) / samples;
+            doses[i] = DoseWhereVolumeFallsTo(pts, v);
+        }
+        return new DvhCurve(structureId, doses);
+    }
+
+    private static double DoseWhereVolumeFallsTo((double D, double V)[] pts, double v)
+    {
+        if (v >= pts[0].V) return pts[0].D;
+        if (v <= pts[^1].V) return pts[^1].D;
+        for (int k = 0; k < pts.Length - 1; k++)
+        {
+            var (d0, v0) = pts[k];
+            var (d1, v1) = pts[k + 1];
+            if (v0 >= v && v >= v1)
+                return v0 == v1 ? d1 : d0 + (v0 - v) / (v0 - v1) * (d1 - d0);
+        }
+        return pts[^1].D;
+    }
+
     public string StructureId { get; }
     public int VoxelCount => _sortedDesc.Length;
     public double MaxGy => _sortedDesc[0];

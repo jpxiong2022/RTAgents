@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\RTAgents.Orchestration\RTAgents.Orchestration.csproj" />
     <ProjectReference Include="..\RTAgents.Tps.Simulator\RTAgents.Tps.Simulator.csproj" />
+    <ProjectReference Include="..\RTAgents.Tps.EsapiService\RTAgents.Tps.EsapiService.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

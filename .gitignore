@@ -490,3 +490,8 @@ ai-settings.json
 # Patient identity vault (encrypted, but never commit or sync it)
 *.vault
 identity-vault*
+
+# Eclipse connection settings and planning jobs (contain hosts, keys, patient IDs)
+tps-settings.json
+job.json
+jobs/

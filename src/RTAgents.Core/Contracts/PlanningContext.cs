@@ -61,6 +61,17 @@ public sealed class PlanningContext
 
     [JsonIgnore] public OptimizationIteration? LatestIteration => Iterations.LastOrDefault();
 
+    /// <summary>
+    /// Index of the iteration that is actually in the TPS after the final restore, when the TPS could not restore
+    /// the best iteration exactly (a real optimizer re-run). Null = the best iteration is in the TPS.
+    /// </summary>
+    public int? PlanInTpsIndex { get; set; }
+
+    /// <summary>The iteration the report, QA and reviewers see: what is actually in the TPS.</summary>
+    [JsonIgnore]
+    public OptimizationIteration? SelectedIteration =>
+        PlanInTpsIndex is int i ? Iterations.FirstOrDefault(x => x.Index == i) ?? BestIteration : BestIteration;
+
     public void Transition(WorkflowPhase next, string? reason = null)
     {
         PhaseLog.Add($"{DateTimeOffset.UtcNow:O} {Phase} -> {next}{(reason is null ? "" : $" ({reason})")}");

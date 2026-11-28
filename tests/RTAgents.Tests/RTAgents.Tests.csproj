@@ -24,11 +24,14 @@
     <ProjectReference Include="..\..\src\RTAgents.Tps.Simulator\RTAgents.Tps.Simulator.csproj" />
     <ProjectReference Include="..\..\src\RTAgents.Llm\RTAgents.Llm.csproj" />
     <ProjectReference Include="..\..\src\RTAgents.QA\RTAgents.QA.csproj" />
+    <ProjectReference Include="..\..\src\RTAgents.Tps.EsapiService\RTAgents.Tps.EsapiService.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\protocols\*.json" LinkBase="protocols" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\ai-settings.example.json" Link="ai-settings.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tps-settings.example.json" Link="tps-settings.example.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\job.example.json" Link="job.example.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

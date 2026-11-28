@@ -1,0 +1,25 @@
+{
+  // One planning job. Contains the real patient ID: keep job files local (jobs/ and job.json are git-ignored).
+  // Before running, the planner creates an empty plan in Eclipse whose ID starts with "AI", on the approved
+  // structure set; RTAgents adds helper structures, arcs and objectives, optimizes and calculates dose.
+  "system": "develop",
+  "patientId": "TEST-PATIENT-ID",
+  "courseId": "C1",
+  "planId": "AI_PROST1",
+
+  // Optional: used only by the PHI guard to block these values from model requests. Never sent anywhere.
+  "patientFirstName": null,
+  "patientLastName": null,
+  "patientDateOfBirth": null,
+
+  "diseaseSite": "Prostate",
+  "technique": "VMAT",
+  "targetId": "PTV_7000",
+  "totalDoseGy": 70,
+  "fractions": 28,
+  "clinicalNotes": null,
+
+  "machineId": "YOUR-LINAC-ID",
+  // Isocenter in Eclipse patient (DICOM) coordinates, mm.
+  "isocenter": { "x": 0.0, "y": 0.0, "z": 0.0 }
+}

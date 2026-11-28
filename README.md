@@ -46,6 +46,7 @@ Options: `--mode offline|llm`, `--settings FILE`, `--model "<profile>"` (default
 | `RTAgents.Core` | Domain (DVH, metrics, goals, objectives, plan score), agent contracts, blackboard (`PlanningContext`), protocol library + spec builder, TG-263 lookup, audit sink |
 | `RTAgents.Tps.Abstractions` | `ITpsSession` — TPS-neutral plan operations |
 | `RTAgents.Tps.Simulator` | Synthetic prostate patient + surrogate optimizer/dose model with realistic trade-offs |
+| `RTAgents.Tps.EsapiService` | `ITpsSession` over the AIService Eclipse bridge (HTTP → MAITE.Agent.exe → ESAPI), write protection, read-only probe |
 | `RTAgents.QA` | Deterministic plan checks (hot spot, MU, hard constraints, naming) |
 | `RTAgents.Tools` | Strict-schema tools agents can call, objective policy, budgets |
 | `RTAgents.Llm` | `LlmSettings` (providers, model profiles, agent→model map), `ClaudeAgentRunner`, `OpenAiAgentRunner` (Azure OpenAI / OpenAI / Gemini), `RoutingAgentRunner` |
@@ -54,6 +55,46 @@ Options: `--mode offline|llm`, `--settings FILE`, `--model "<profile>"` (default
 | `RTAgents.Cli` | Demo runner |
 | `tests/RTAgents.Tests` | Unit + end-to-end tests (offline) |
 | `protocols/` | Protocol JSON files (TG-263 names; `PTV` = prescription target) |
+
+## Planning in Eclipse (ESAPI)
+
+RTAgents talks to Eclipse through the existing **AIService Eclipse bridge** (`/api/v1/eclipse/*` on the Eclipse
+workstation/server, which runs `MAITE.Agent.exe` per command). RTAgents itself runs on any domain workstation.
+
+```bash
+cp tps-settings.example.json tps-settings.json   # bridge URL + API key per system (develop / product)
+```
+
+```bash
+cp job.example.json job.json                     # patient, course, plan, prescription, machine, isocenter
+```
+
+1. In Eclipse, create an **empty plan whose ID starts with `AI`** on the approved structure set. RTAgents only ever
+   modifies plans with that prefix; it creates helper structures (never edits clinician contours), arcs and
+   objectives, optimizes and calculates dose. It never approves anything.
+2. Check the connection and response formats — **read-only, changes nothing**:
+
+```bash
+dotnet run --project src/RTAgents.Cli -- --tps esapi --job job.json --probe
+```
+
+3. Plan (offline rule-based agents first — no LLM cost — then `--mode llm`):
+
+```bash
+dotnet run --project src/RTAgents.Cli -- --tps esapi --job job.json --max-opt 4 --interactive
+```
+
+- **Write protection:** a system with `"allowWrites": false` (default for `product`) refuses every change before it
+  is sent; only `--probe` works there.
+- **Identity:** the real patient ID is used only in requests to the bridge. The agents see a random job ID; errors
+  from the bridge are rewritten to the pseudonym; the PHI guard blocks the patient's MRN/name/DOB from model calls.
+  Set `RTAGENTS_VAULT_KEY` (base64, 32 bytes) to keep pseudonyms in the encrypted `identity-vault.bin`.
+- **Speed:** each bridge call costs ~5–15 s of ESAPI start-up and optimization 2–10 min, so DVH curves for all
+  structures are fetched in one call and cached until the plan changes. Keep `--max-opt` small.
+- **Restore** re-applies the best iteration's objectives and re-optimizes (Eclipse is not bit-reproducible); the
+  restored plan is re-evaluated and that is what the report shows.
+- **Formats to confirm on Develop** (see `MaiteFormats.cs`; the probe saves raw responses): `get-dvh-curves`
+  arguments/output, the volume/priority field names in `set-objectives`, and `mu-summary` output.
 
 ## LLM providers
 
@@ -97,6 +138,7 @@ To add another provider, implement `IAgentRunner` (see `src/RTAgents.Llm/Provide
 ## Status
 
 Implemented: everything above, running end to end on the simulator.
-Not yet: ESAPI gateway ([placeholder](src/RTAgents.Tps.Esapi.Gateway/README.md)), knowledge-based DVH prediction,
+Eclipse: adapter to the AIService bridge implemented and tested against a simulator-backed fake bridge; not yet run
+against a real Eclipse system. Not yet: knowledge-based DVH prediction,
 similar-plan retrieval, web review UI, retrospective benchmark harness. The LLM runners are tested end to end against
 recorded-style fake HTTP responses (tool call → tool result → structured answer) but not yet against the live APIs.

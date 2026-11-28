@@ -87,6 +87,14 @@ flowchart LR
     Tools --> Audit
 ```
 
+### Implemented: AIService bridge
+
+The TPS gateway is the existing AIService Eclipse bridge (ASP.NET Core Windows service on the Eclipse host; each
+route runs a `MAITE.Agent.exe` command with a per-patient lock). `RTAgents.Tps.EsapiService` implements
+`ITpsSession` over it: plan-ID prefix and per-system `allowWrites` guards, patient ID scrubbed from everything the
+agents see, one batched `get-dvh-curves` call per dose state, and restore-by-reoptimization
+(`ITpsSession.RestoreIsExact = false`, followed by re-evaluation of the plan actually in Eclipse).
+
 ### Why a separate TPS gateway process
 
 ESAPI is a .NET Framework library, must be used from a single thread, and needs an Eclipse

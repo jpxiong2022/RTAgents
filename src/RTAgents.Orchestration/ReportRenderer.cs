@@ -14,7 +14,7 @@ public static class ReportRenderer
     {
         var sb = new StringBuilder();
         var c = ctx.Case;
-        var best = ctx.BestIteration;
+        var best = ctx.SelectedIteration;
 
         sb.AppendLine($"# RTAgents draft plan — job {c.JobId}");
         sb.AppendLine();

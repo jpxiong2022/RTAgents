@@ -1,0 +1,25 @@
+{
+  // Copy to tps-settings.json (git-ignored). Connection to the AIService Eclipse bridge (/api/v1/eclipse/*).
+  "systems": {
+    "develop": {
+      "baseUrl": "http://YOUR-ECLIPSE-DEV-HOST:8080",
+      // Prefer apiKeyEnvVar so the key is not stored in this file. Sent as X-API-Key.
+      "apiKey": "",
+      "apiKeyEnvVar": "RTAGENTS_ECLIPSE_DEV_KEY",
+      "allowWrites": true
+    },
+    "product": {
+      "baseUrl": "http://YOUR-ECLIPSE-PROD-HOST:8080",
+      "apiKey": "",
+      "apiKeyEnvVar": "RTAGENTS_ECLIPSE_PROD_KEY",
+      // Clinical system: read-only (only --probe works) until the workflow is validated.
+      "allowWrites": false
+    }
+  },
+  // RTAgents only modifies plans whose ID starts with this prefix.
+  "planIdPrefix": "AI",
+  // MAITE.Agent command for cumulative DVH curves (called through /api/v1/eclipse/run).
+  "dvhCurvesCommand": "get-dvh-curves",
+  "doseRateMuPerMin": 600,
+  "requestTimeoutSec": 1800
+}

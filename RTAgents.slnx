@@ -8,6 +8,7 @@
     <Project Path="src/RTAgents.QA/RTAgents.QA.csproj" />
     <Project Path="src/RTAgents.Tools/RTAgents.Tools.csproj" />
     <Project Path="src/RTAgents.Tps.Abstractions/RTAgents.Tps.Abstractions.csproj" />
+    <Project Path="src/RTAgents.Tps.EsapiService/RTAgents.Tps.EsapiService.csproj" />
     <Project Path="src/RTAgents.Tps.Simulator/RTAgents.Tps.Simulator.csproj" />
   </Folder>
   <Folder Name="/tests/">

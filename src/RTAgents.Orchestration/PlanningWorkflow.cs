@@ -108,6 +108,7 @@ public sealed class PlanningWorkflow(
     private async Task OptimizeWithCritiqueAsync(PlanningContext ctx, ITpsSession tps, ToolBudget budget,
         Func<string, ToolContext> tools, CancellationToken ct)
     {
+        ctx.PlanInTpsIndex = null;
         for (int round = 0; round <= options.MaxCritiqueRounds; round++)
         {
             await Enter(ctx, WorkflowPhase.Optimization, ct, $"round {round + 1}, {budget.Remaining} runs left");
@@ -127,7 +128,25 @@ public sealed class PlanningWorkflow(
         {
             await tps.RestoreAsync(best.SnapshotId, ct);
             Report($"Restored best iteration #{best.Index}.");
+            if (!tps.RestoreIsExact) await RecordRestoredPlanAsync(ctx, tps, best, ct);
         }
+    }
+
+    /// <summary>
+    /// The TPS re-optimized to restore the best iteration, so its dose may differ slightly from what was recorded.
+    /// Evaluate what is really there and make that the selected iteration.
+    /// </summary>
+    private async Task RecordRestoredPlanAsync(PlanningContext ctx, ITpsSession tps, OptimizationIteration best, CancellationToken ct)
+    {
+        var eval = await PlanEvaluation.EvaluateAsync(tps, ctx.Spec!, ct);
+        var snap = await tps.SnapshotAsync($"restored-{best.Index}", ct);
+        var restored = new OptimizationIteration(ctx.Iterations.Count, snap, await tps.GetObjectivesAsync(ct),
+            eval.Evaluations, eval.Score, eval.Metrics.MonitorUnits, "orchestrator", DateTimeOffset.UtcNow);
+        ctx.Iterations.Add(restored);
+        ctx.PlanInTpsIndex = restored.Index;
+        Report($"Re-evaluated restored plan as iteration #{restored.Index} (score {eval.Score.Score:F1}; recorded best was {best.Score.Score:F1}).");
+        await audit.LogAsync(ctx.Case.JobId, "optimization.restored", "orchestrator",
+            new { from = best.Index, restored.Index, restored.Score }, ct);
     }
 
     private async Task Enter(PlanningContext ctx, WorkflowPhase phase, CancellationToken ct, string? detail = null)
@@ -203,7 +222,7 @@ public sealed class PlanningWorkflow(
             ctx.Case,
             ctx.CreatedStructures,
             iterations = ctx.Iterations.Count,
-            best = ctx.BestIteration is { } b ? new { b.Index, b.Score, b.MonitorUnits, failing = b.Evaluations.Where(e => !e.Met), tight = b.Evaluations.Where(e => e.Met && Math.Abs(e.Margin) < 0.05 * Math.Abs(e.Target)) } : null,
+            best = ctx.SelectedIteration is { } b ? new { b.Index, b.Score, b.MonitorUnits, failing = b.Evaluations.Where(e => !e.Met), tight = b.Evaluations.Where(e => e.Met && Math.Abs(e.Margin) < 0.05 * Math.Abs(e.Target)) } : null,
             optimizer = ctx.OptimizationResults.LastOrDefault(),
             critique = ctx.Critiques.LastOrDefault(),
             qa = ctx.QaFindings.Where(f => !f.Passed),
