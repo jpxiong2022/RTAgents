@@ -1,0 +1,13 @@
+<span class="tier @Tier.ToString().ToLowerInvariant()">@Short</span>
+
+@code {
+    [Parameter] public PriorityTier Tier { get; set; }
+    private string Short => Tier switch
+    {
+        PriorityTier.HardConstraint => "Hard",
+        PriorityTier.TargetCoverage => "Coverage",
+        PriorityTier.TargetQuality => "Target",
+        PriorityTier.OarSparing => "OAR",
+        _ => Tier.ToString(),
+    };
+}

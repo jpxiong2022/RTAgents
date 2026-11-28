@@ -453,9 +453,10 @@ and Windows (candidate: a modern cross-platform GPU layer mapping to Metal/D3D/V
 deprecated OpenGL on macOS). A viewer used for treatment decisions is medical-device software: validation applies.
 Final treatment approval always stays in Eclipse.
 
-**Order.** (1) Server foundation — *in progress*: REST API + live updates, persistent jobs, Windows sign-in, roles,
-permissions, web-driven review gates and approval chain. (2) Shared client library. (3) Web dashboard (planner, plan
-checker) on the simulator. (4) Avalonia desktop — imaging-engine milestone first. (5) Physician and CT-simulator views,
+**Order.** (1) Server foundation — *done*: REST API + live updates, persistent jobs, Windows sign-in, roles,
+permissions, web-driven review gates and approval chain. (2) Shared client library — *done* (`RTAgents.Client`: API
+client, SignalR client, view-models; API types shared via `RTAgents.Core.Api`). (3) Web dashboard — *done* for
+simulator jobs (`RTAgents.Web`, Blazor WebAssembly served by the server; design tokens in `wwwroot/css/app.css`). (4) Avalonia desktop — imaging-engine milestone first. (5) Physician and CT-simulator views,
 admin screen for role layouts.
 
 ---

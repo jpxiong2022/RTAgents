@@ -1,0 +1,34 @@
+@inject JobDetailViewModel Vm
+
+<div class="card">
+    <h2>Approval chain</h2>
+    @if (Vm.Detail?.Reviews.FirstOrDefault(r => r.Kind == "spec") is { } spec)
+    {
+        <p class="small">Goals @(spec.Approved ? "approved" : "sent back") by <strong>@spec.User</strong> @spec.Utc.ToLocalTime().ToString("g")</p>
+    }
+    <ol class="chain">
+        @foreach (var s in Vm.ApprovalSteps)
+        {
+            <li class="@s.State.ToString().ToLowerInvariant()">
+                <span class="dot"></span>
+                <div>
+                    <strong>@s.Role</strong>
+                    <div class="small">
+                        @switch (s.State)
+                        {
+                            case ApprovalStepState.Approved: <span>Approved by @s.User · @s.Utc?.ToLocalTime().ToString("g")</span> break;
+                            case ApprovalStepState.ChangesRequested: <span>Changes requested by @s.User: “@s.Comment”</span> break;
+                            case ApprovalStepState.AwaitingReview: <span>Awaiting review</span> break;
+                            default: <span class="muted">Waiting</span> break;
+                        }
+                    </div>
+                </div>
+            </li>
+        }
+    </ol>
+    <p class="muted small">Approval here hands the draft to the next person. Treatment approval always happens in Eclipse.</p>
+</div>
+
+@code {
+    protected override void OnInitialized() => Observe(Vm);
+}

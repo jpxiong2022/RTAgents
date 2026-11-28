@@ -1,0 +1,10 @@
+<span class="badge @Status.ToString().ToLowerInvariant()">@Text</span>
+
+@code {
+    [Parameter] public JobStatus Status { get; set; }
+    private string Text => Status switch
+    {
+        JobStatus.AwaitingReview => "Awaiting review",
+        _ => Status.ToString(),
+    };
+}

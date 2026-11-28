@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/RTAgents.Agents/RTAgents.Agents.csproj" />
     <Project Path="src/RTAgents.Cli/RTAgents.Cli.csproj" />
+    <Project Path="src/RTAgents.Client/RTAgents.Client.csproj" />
     <Project Path="src/RTAgents.Core/RTAgents.Core.csproj" />
     <Project Path="src/RTAgents.Llm/RTAgents.Llm.csproj" />
     <Project Path="src/RTAgents.Orchestration/RTAgents.Orchestration.csproj" />
@@ -11,6 +12,7 @@
     <Project Path="src/RTAgents.Tps.Abstractions/RTAgents.Tps.Abstractions.csproj" />
     <Project Path="src/RTAgents.Tps.EsapiService/RTAgents.Tps.EsapiService.csproj" />
     <Project Path="src/RTAgents.Tps.Simulator/RTAgents.Tps.Simulator.csproj" />
+    <Project Path="src/RTAgents.Web/RTAgents.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RTAgents.Tests/RTAgents.Tests.csproj" />

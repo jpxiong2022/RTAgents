@@ -1,0 +1,64 @@
+@inject JobDetailViewModel Vm
+
+<div class="card @(Vm.Pending?.Kind == "plan" ? "highlight" : "")">
+    <div class="card-head">
+        <h2>Draft plan</h2>
+        @if (Vm.Selected is { } it)
+        {
+            <span class="muted small">Iteration #@it.Index · score @it.Score.Score.ToString("F1") · @it.Score.GoalsMet/@it.Score.GoalsTotal goals ·
+                @(it.Score.HardConstraintsMet ? "hard constraints met" : "HARD CONSTRAINT FAILED") · MU @it.MonitorUnits.ToString("F0")</span>
+        }
+    </div>
+
+    @if (Vm.Goals.Count == 0)
+    {
+        <p class="muted">No optimized plan yet.</p>
+    }
+    else
+    {
+        <table class="grid">
+            <thead><tr><th></th><th>Tier</th><th>Structure</th><th>Metric</th><th>Limit</th><th>Actual</th><th>Margin</th></tr></thead>
+            <tbody>
+                @foreach (var g in Vm.Goals)
+                {
+                    <tr class="@(g.Met ? "" : "fail")">
+                        <td>@(g.Met ? "✓" : "✗")</td><td><TierTag Tier="g.Tier" /></td><td>@g.StructureId</td><td>@g.Metric</td>
+                        <td>@(g.Comparator == Comparator.LessOrEqual ? "≤" : "≥") @g.Target @g.Unit</td>
+                        <td>@g.Actual.ToString("F2") @g.Unit</td>
+                        <td class="@(Tight(g) ? "tight" : "")">@(g.Margin >= 0 ? "+" : "")@g.Margin.ToString("F2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="muted small">Amber margins are within 5% of the limit.</p>
+    }
+
+    @if (Vm.Dvh is { Curves.Count: > 0 } dvh)
+    {
+        <h3>Dose-volume histogram</h3>
+        <DvhChart Dvh="dvh" Goals="Vm.Goals" />
+    }
+
+    @if (Vm.Context?.QaFindings is { Count: > 0 } qa)
+    {
+        <h3>Automated plan checks</h3>
+        <ul class="qa">
+            @foreach (var f in qa)
+            {
+                <li class="@(f.Passed ? "pass" : f.Severity)"><span>@(f.Passed ? "✓" : f.Severity == "error" ? "✗" : "!")</span> <code>@f.CheckId</code> @f.Message</li>
+            }
+        </ul>
+    }
+
+    @if (Vm.ReportMarkdown is { } md)
+    {
+        <details><summary>Full report (Markdown)</summary><pre class="report">@md</pre></details>
+    }
+
+    <ReviewControls Kind="plan" />
+</div>
+
+@code {
+    protected override void OnInitialized() => Observe(Vm);
+    private static bool Tight(GoalEvaluation g) => g.Met && Math.Abs(g.Margin) < 0.05 * Math.Abs(g.Target);
+}

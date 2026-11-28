@@ -1,0 +1,31 @@
+@inject JobDetailViewModel Vm
+@inject RTAgentsApi Api
+
+<div class="card">
+    <h2>Institutional reports</h2>
+    @if (Vm.Context?.ExternalReports is not { Count: > 0 } reports)
+    {
+        <p class="muted">No institutional reports for this job@(Vm.Job?.Tps == "simulator" ? " (they run on Eclipse jobs: PCT, DVH summary)" : "").</p>
+    }
+    else
+    {
+        <p class="muted small">Produced by institutional tools; not read by the AI agents. Review before sign-off.</p>
+        <ul class="plain">
+            @foreach (var r in reports)
+            {
+                <li>
+                    <strong>@r.Name</strong> <span class="badge @(r.Status == ExternalReportStatus.Completed ? "completed" : "failed")">@r.Status</span>
+                    @if (r.Error is { } e) { <span class="error-text small"> @e</span> }
+                    @if (r.File is { } f) { <button class="btn ghost small" @onclick="() => OpenAsync(f)">View</button> }
+                </li>
+            }
+        </ul>
+        @if (_open is not null) { <pre class="report">@_open</pre> }
+    }
+</div>
+
+@code {
+    private string? _open;
+    protected override void OnInitialized() => Observe(Vm);
+    private async Task OpenAsync(string file) => _open = Vm.JobId is null ? null : await Api.GetReportFileAsync(Vm.JobId, file) ?? "(not found)";
+}

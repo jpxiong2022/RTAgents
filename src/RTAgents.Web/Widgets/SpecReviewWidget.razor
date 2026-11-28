@@ -1,0 +1,27 @@
+@inject JobDetailViewModel Vm
+
+@if (Vm.Context?.Spec is { } spec)
+{
+    <div class="card @(Vm.Pending?.Kind == "spec" ? "highlight" : "")">
+        <div class="card-head">
+            <h2>Planning goals</h2>
+            <span class="muted small">Protocol @spec.ProtocolId</span>
+        </div>
+        <table class="grid">
+            <thead><tr><th>Tier</th><th>Structure</th><th>Metric</th><th>Limit</th></tr></thead>
+            <tbody>
+                @foreach (var g in spec.Goals)
+                {
+                    <tr><td><TierTag Tier="g.Tier" /></td><td>@g.StructureId</td><td>@g.Metric</td>
+                        <td>@(g.Comparator == Comparator.LessOrEqual ? "≤" : "≥") @g.Value</td></tr>
+                }
+            </tbody>
+        </table>
+        @foreach (var n in spec.Notes) { <p class="muted small">Note: @n</p> }
+        <ReviewControls Kind="spec" />
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Observe(Vm);
+}

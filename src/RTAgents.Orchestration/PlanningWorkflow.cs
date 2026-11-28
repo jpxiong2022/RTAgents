@@ -91,6 +91,8 @@ public sealed class PlanningWorkflow(
                         ctx.ExternalReports.Select(r => new { r.Name, r.Action, r.Status, r.File }), ct);
                 }
 
+                await WriteDvhAsync(ctx, tps, ct);
+
                 await Enter(ctx, WorkflowPhase.Report, ct);
                 var narrative = await agents.Reporter.RunAsync(Brief.Report(ctx), Tools(agents.Reporter.Name), ct);
                 ctx.Report = narrative;
@@ -160,6 +162,34 @@ public sealed class PlanningWorkflow(
         Report($"Re-evaluated restored plan as iteration #{restored.Index} (score {eval.Score.Score:F1}; recorded best was {best.Score.Score:F1}).");
         await audit.LogAsync(ctx.Case.JobId, "optimization.restored", "orchestrator",
             new { from = best.Index, restored.Index, restored.Score }, ct);
+    }
+
+    /// <summary>
+    /// Saves cumulative DVH curves of the plan in the TPS (goal structures) as dvh.json, for review UIs.
+    /// 0.25 Gy dose steps up to the structure's max dose.
+    /// </summary>
+    private async Task WriteDvhAsync(PlanningContext ctx, ITpsSession tps, CancellationToken ct)
+    {
+        if (options.OutputDirectory is null || ctx.Spec is null) return;
+        var series = new List<Core.Api.DvhSeries>();
+        foreach (var sid in ctx.Spec.Goals.Select(g => g.StructureId).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                var c = await tps.GetDvhAsync(sid, ct);
+                var pts = new List<double[]>();
+                for (double d = 0; d <= c.MaxGy + 0.25; d += 0.25)
+                    pts.Add([Math.Round(d, 2), Math.Round(c.VolumePercentAtDose(d), 3)]);
+                series.Add(new Core.Api.DvhSeries(sid, pts));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Report($"DVH export skipped for {sid}: {ex.Message}");
+            }
+        }
+        Directory.CreateDirectory(options.OutputDirectory);
+        await File.WriteAllTextAsync(Path.Combine(options.OutputDirectory, "dvh.json"),
+            RtJson.Serialize(new Core.Api.DvhExport(ctx.SelectedIteration?.Index, series)), ct);
     }
 
     private async Task Enter(PlanningContext ctx, WorkflowPhase phase, CancellationToken ct, string? detail = null)

@@ -493,9 +493,9 @@ identity-vault*
 
 # Eclipse connection settings and planning jobs (contain hosts, keys, patient IDs)
 tps-settings.json
-job.json
-jobs/
+/job.json
+/jobs/
 
 # Server data (jobs database, run folders)
 src/RTAgents.Server/data/
-data/
+/data/

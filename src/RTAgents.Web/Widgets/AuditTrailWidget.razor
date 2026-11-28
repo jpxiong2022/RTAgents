@@ -1,0 +1,27 @@
+@inject JobDetailViewModel Vm
+@inject RTAgentsApi Api
+
+<div class="card">
+    <h2>Audit trail</h2>
+    <table class="grid">
+        <thead><tr><th>When</th><th>Who</th><th>Decision</th><th>Comment</th></tr></thead>
+        <tbody>
+            @foreach (var r in Vm.Detail?.Reviews ?? [])
+            {
+                <tr>
+                    <td class="small">@r.Utc.ToLocalTime().ToString("g")</td><td>@r.User</td>
+                    <td>@(r.Kind == "spec" ? "Goals" : $"Plan step {r.Step} ({r.Role})") — @(r.Approved ? "approved" : "changes requested")</td>
+                    <td class="small">@r.Comment</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <button class="btn ghost small" @onclick="LoadAsync">Show full machine audit log</button>
+    @if (_log is not null) { <pre class="report">@_log</pre> }
+</div>
+
+@code {
+    private string? _log;
+    protected override void OnInitialized() => Observe(Vm);
+    private async Task LoadAsync() => _log = Vm.JobId is null ? null : await Api.GetAuditAsync(Vm.JobId) ?? "(no audit log)";
+}

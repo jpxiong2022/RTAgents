@@ -1,0 +1,90 @@
+@* Cumulative DVH as inline SVG (no chart library): one line per structure, goal limits as markers. *@
+<div class="dvh">
+    <svg viewBox="0 0 @W @H" role="img" aria-label="Dose-volume histogram">
+        @for (int d = 0; d <= _maxDose; d += 10)
+        {
+            var x = X(d);
+            <g>
+                <line x1="@F(x)" y1="@T" x2="@F(x)" y2="@(H - B)" class="gridline" />
+                <text x="@F(x)" y="@(H - B + 16)" class="axis" text-anchor="middle">@d</text>
+            </g>
+        }
+        @for (int v = 0; v <= 100; v += 20)
+        {
+            var y = Y(v);
+            <g>
+                <line x1="@L" y1="@F(y)" x2="@(W - R)" y2="@F(y)" class="gridline" />
+                <text x="@(L - 6)" y="@F(y + 4)" class="axis" text-anchor="end">@v</text>
+            </g>
+        }
+        <text x="@((L + W - R) / 2)" y="@(H - 4)" class="axis-title" text-anchor="middle">Dose (Gy)</text>
+        <text x="12" y="@((T + H - B) / 2)" class="axis-title" text-anchor="middle" transform="rotate(-90 12 @((T + H - B) / 2))">Volume (%)</text>
+
+        @for (int i = 0; i < Dvh.Curves.Count; i++)
+        {
+            var c = Dvh.Curves[i];
+            if (_hidden.Contains(c.StructureId)) continue;
+            <polyline points="@Points(c)" fill="none" stroke="@Color(i)" stroke-width="2" />
+        }
+        @foreach (var g in Markers())
+        {
+            <g>
+                <circle cx="@F(X(g.Dose))" cy="@F(Y(g.Volume))" r="4.5" fill="@(g.Met ? "var(--ok)" : "var(--bad)")" stroke="var(--surface)" stroke-width="1.5" />
+                <title>@g.Label</title>
+            </g>
+        }
+    </svg>
+    <div class="legend">
+        @for (int i = 0; i < Dvh.Curves.Count; i++)
+        {
+            var id = Dvh.Curves[i].StructureId;
+            var color = Color(i);
+            <button class="key @(_hidden.Contains(id) ? "off" : "")" @onclick="() => Toggle(id)">
+                <span class="swatch" style="background:@color"></span>@id
+            </button>
+        }
+        <span class="muted small">● goal limit (green met, red not met)</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DvhExport Dvh { get; set; } = default!;
+    [Parameter] public IReadOnlyList<GoalEvaluation> Goals { get; set; } = [];
+
+    private const double W = 680, H = 320, L = 44, R = 12, T = 10, B = 34;
+    private int _maxDose = 80;
+    private readonly HashSet<string> _hidden = new(StringComparer.OrdinalIgnoreCase);
+    // Categorical palette (design tokens --series-1..8).
+    private static readonly string[] Palette = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)",
+                                                "var(--series-5)", "var(--series-6)", "var(--series-7)", "var(--series-8)"];
+
+    protected override void OnParametersSet()
+    {
+        var max = Dvh.Curves.SelectMany(c => c.Points).Select(p => p[0]).DefaultIfEmpty(70).Max();
+        _maxDose = (int)Math.Ceiling(max / 10.0) * 10;
+    }
+
+    private double X(double dose) => L + dose / _maxDose * (W - L - R);
+    private double Y(double vol) => T + (100 - vol) / 100 * (H - T - B);
+    private static string F(double v) => v.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+    private string Color(int i) => Palette[i % Palette.Length];
+    private void Toggle(string id) { if (!_hidden.Remove(id)) _hidden.Add(id); }
+
+    private string Points(DvhSeries c) => string.Join(" ", c.Points.Select(p => $"{F(X(p[0]))},{F(Y(p[1]))}"));
+
+    private record Marker(double Dose, double Volume, bool Met, string Label);
+
+    /// <summary>Dose-volume goals as points: VxGy ≤ y% → (x, y); Dx% ≥ y Gy → (y, x).</summary>
+    private IEnumerable<Marker> Markers()
+    {
+        foreach (var g in Goals)
+        {
+            if (_hidden.Contains(g.StructureId)) continue;
+            DvhMetric m;
+            try { m = DvhMetric.Parse(g.Metric); } catch { continue; }
+            var label = $"{g.StructureId} {g.Metric} {(g.Comparator == Comparator.LessOrEqual ? "≤" : "≥")} {g.Target} {g.Unit} (actual {g.Actual:F2})";
+            if (m.Kind == DvhMetricKind.VolumeAtDose) yield return new(m.Parameter!.Value, g.Target, g.Met, label);
+            else if (m.Kind == DvhMetricKind.DoseAtVolume) yield return new(g.Target, m.Parameter!.Value, g.Met, label);
+        }
+    }
+}

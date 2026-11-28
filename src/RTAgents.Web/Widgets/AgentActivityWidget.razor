@@ -1,0 +1,24 @@
+@inject JobDetailViewModel Vm
+
+<div class="card">
+    <h2>Agent activity</h2>
+    <ol class="events">
+        @foreach (var e in Vm.Events.Reverse().Take(_showAll ? int.MaxValue : 12))
+        {
+            <li class="@e.Kind.Replace('.', '-')">
+                <span class="time">@e.Utc.ToLocalTime().ToString("HH:mm:ss")</span>
+                <span class="msg">@e.Message</span>
+                @if (e.Actor != "orchestrator") { <span class="actor">@e.Actor</span> }
+            </li>
+        }
+    </ol>
+    @if (Vm.Events.Count > 12)
+    {
+        <button class="btn ghost small" @onclick="() => _showAll = !_showAll">@(_showAll ? "Show recent" : $"Show all {Vm.Events.Count}")</button>
+    }
+</div>
+
+@code {
+    private bool _showAll;
+    protected override void OnInitialized() => Observe(Vm, Vm.Events);
+}

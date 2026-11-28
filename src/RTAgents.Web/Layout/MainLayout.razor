@@ -1,0 +1,68 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject SessionViewModel Session
+@inject LiveUpdates Live
+@inject JobDetailViewModel Detail
+
+<div class="app">
+    <header class="topbar">
+        <a class="brand" href="">RTAgents</a>
+        <span class="tag">Draft plans for human review — never approved for treatment</span>
+        <span class="spacer"></span>
+        <span class="live @(Live.State == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected ? "on" : "off")"
+              title="Live updates">@(Live.State == Microsoft.AspNetCore.SignalR.Client.HubConnectionState.Connected ? "Live" : "Offline")</span>
+        @if (Session.Me is { } me)
+        {
+            <span class="user"><strong>@me.Name</strong> · @(me.Roles.Count == 0 ? "no RTAgents role" : string.Join(", ", me.Roles))</span>
+            @if (Session.IsDevelopmentSignIn)
+            {
+                <button class="btn ghost small" @onclick="Session.SignOut">Switch user</button>
+            }
+        }
+    </header>
+    <main class="content">
+        @if (Session.Error is { } err && Session.Me is null && !Session.IsDevelopmentSignIn)
+        {
+            <div class="card error">@err</div>
+        }
+        else if (Session.Me is null && Session.IsDevelopmentSignIn)
+        {
+            <DevSignIn />
+        }
+        else if (Session.Me is null)
+        {
+            <div class="card muted">Signing in…</div>
+        }
+        else
+        {
+            @Body
+        }
+    </main>
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Session.PropertyChanged += OnSessionChanged;
+        Live.Changed += OnLiveChanged;
+        await Session.InitializeAsync();
+    }
+
+    private async void OnSessionChanged(object? s, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SessionViewModel.Me))
+        {
+            Detail.OnUserChanged();
+            await Live.EnsureConnectedAsync();
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void OnLiveChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        Session.PropertyChanged -= OnSessionChanged;
+        Live.Changed -= OnLiveChanged;
+    }
+}

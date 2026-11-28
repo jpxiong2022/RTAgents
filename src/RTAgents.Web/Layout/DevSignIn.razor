@@ -1,0 +1,16 @@
+@inject SessionViewModel Session
+
+<div class="card signin">
+    <h1>Sign in (development)</h1>
+    <p class="muted">This server uses development sign-in. In production you are signed in with your Windows account and your
+        roles come from your AD groups. Pick a test user:</p>
+    <div class="userlist">
+        @foreach (var u in SessionViewModel.DevUsers)
+        {
+            <button class="btn userbtn" @onclick="() => Session.SignInAsAsync(u)">
+                <strong>@u.Name</strong><span>@u.Description</span>
+            </button>
+        }
+    </div>
+    @if (Session.Error is { } err) { <p class="error-text">@err</p> }
+</div>

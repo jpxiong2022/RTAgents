@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using RTAgents.Core.Api;
 using RTAgents.Server.Jobs;
 using RTAgents.Server.Security;
 

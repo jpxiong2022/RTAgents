@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Authorization;
+using RTAgents.Core.Api;
 using RTAgents.Server.Jobs;
 using RTAgents.Server.Security;
 
@@ -44,17 +45,20 @@ app.Services.GetRequiredService<JobRunner>(); // marks jobs left over from a pre
 app.UseAuthentication();
 app.UseAuthorization();
 
+// Web dashboard (RTAgents.Web, Blazor WebAssembly incl. /_framework) served from the same origin as the API, so the
+// browser's Windows sign-in covers every API call. The app shell is public; all data comes from permission-checked /api routes.
+app.MapStaticAssets().AllowAnonymous();
+
 app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+// Lets UIs show a "sign in as" picker in Development (header sign-in); in production the browser/OS signs in.
+app.MapGet("/api/auth-mode", () => Results.Ok(new AuthModeResponse(serverOptions.Auth.Mode))).AllowAnonymous();
 
 // ---- Who am I: roles, permissions and the dashboard layout for this user ------------------------------------
 app.MapGet("/api/me", (HttpContext http, AccessResolver access) =>
 {
     var me = access.Resolve(http.User);
-    return Results.Ok(new
-    {
-        me.Name, me.Roles, me.Permissions,
-        dashboard = me.Dashboard.Select(w => new { id = w, title = Widgets.Catalog[w] }),
-    });
+    return Results.Ok(new MeResponse(me.Name, me.Roles, me.Permissions,
+        me.Dashboard.Select(w => new WidgetInfo(w, Widgets.Catalog[w])).ToList()));
 });
 app.MapGet("/api/widgets", () => Results.Ok(Widgets.Catalog));
 
@@ -69,8 +73,8 @@ jobs.MapPost("/", (StartJobRequest req, HttpContext http, JobRunner runner) =>
     return job is null ? Results.BadRequest(new { error }) : Results.Created($"/api/jobs/{job.Id}", job);
 }).RequirePermission(Permissions.JobStart);
 
-jobs.MapGet("/{id}", (string id, JobStore store) => store.Get(id) is { } j
-    ? Results.Ok(new { job = j, reviews = store.Reviews(id) })
+jobs.MapGet("/{id}", (string id, JobStore store, AccessResolver access) => store.Get(id) is { } j
+    ? Results.Ok(new JobDetail(j, store.Reviews(id), access.Options.ApprovalChain))
     : Results.NotFound()).RequirePermission(Permissions.JobView);
 
 jobs.MapGet("/{id}/events", (string id, long? after, JobStore store) =>
@@ -89,6 +93,15 @@ jobs.MapGet("/{id}/context", (string id, JobStore store) =>
     var path = j is null ? null : Path.Combine(j.RunDirectory, "context.json");
     return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "application/json") : Results.NotFound();
 }).RequirePermission(Permissions.JobView);
+
+jobs.MapGet("/{id}/dvh", (string id, JobStore store) => RunFile(store, id, "dvh.json", "application/json"))
+    .RequirePermission(Permissions.JobView);
+
+// Institutional report files (PCT, DVHSummary). Name must be a plain file name inside the job's reports folder.
+jobs.MapGet("/{id}/reports/{file}", (string id, string file, JobStore store) =>
+    file != Path.GetFileName(file) || file.StartsWith('.') ? Results.BadRequest() : RunFile(store, id, Path.Combine("reports", file),
+        Path.GetExtension(file) == ".json" ? "application/json" : "text/plain"))
+    .RequirePermission(Permissions.JobView);
 
 jobs.MapGet("/{id}/audit", (string id, JobStore store) =>
 {
@@ -118,9 +131,15 @@ jobs.MapPost("/{id}/cancel", (string id, HttpContext http, JobRunner runner) =>
     .RequirePermission(Permissions.JobCancel);
 
 app.MapHub<JobsHub>("/hubs/jobs");
+app.MapFallbackToFile("index.html").AllowAnonymous();
+
+static IResult RunFile(JobStore store, string id, string relative, string contentType)
+{
+    var j = store.Get(id);
+    var path = j is null ? null : Path.Combine(j.RunDirectory, relative);
+    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), contentType) : Results.NotFound();
+}
 
 app.Run();
-
-public sealed record ReviewRequest(bool Approve, string? Comment);
 
 public partial class Program;

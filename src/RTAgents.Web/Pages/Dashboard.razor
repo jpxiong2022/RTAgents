@@ -1,0 +1,75 @@
+@page "/"
+@page "/jobs/{JobId}"
+@inject SessionViewModel Session
+@inject JobListViewModel List
+@inject JobDetailViewModel Detail
+@inject NavigationManager Nav
+
+<PageTitle>RTAgents</PageTitle>
+
+@* The dashboard is built from the signed-in user's role layout (/api/me): queue widgets on the left,
+   job widgets on the right in the order the role configuration lists them. *@
+<div class="dashboard">
+    <section class="col queue">
+        @if (Session.Shows("JobQueue"))
+        {
+            <JobQueueWidget SelectedId="@JobId" OnSelect="Select" />
+        }
+        @if (Session.Shows("SimQueue"))
+        {
+            <SimQueueWidget />
+        }
+        @if (Session.Dashboard.Count == 0)
+        {
+            <div class="card muted">Your account has no RTAgents role. Ask an administrator to add you to the right AD group.</div>
+        }
+    </section>
+
+    <section class="col detail">
+        @if (JobId is null)
+        {
+            <div class="card muted">Select a job from the queue@(Session.Has("job.start") ? ", or start a new one" : "").</div>
+        }
+        else if (Detail.Job is { } job)
+        {
+            <JobHeader />
+            @foreach (var w in Session.Dashboard.Where(w => JobWidgets.Contains(w.Id)))
+            {
+                @switch (w.Id)
+                {
+                    case "AgentActivity": <AgentActivityWidget /> break;
+                    case "SpecReview": <SpecReviewWidget /> break;
+                    case "PlanReview": <PlanReviewWidget /> break;
+                    case "ApprovalChain": <ApprovalChainWidget /> break;
+                    case "IterationHistory": <IterationHistoryWidget /> break;
+                    case "InstitutionalReports": <InstitutionalReportsWidget /> break;
+                    case "AuditTrail": <AuditTrailWidget /> break;
+                }
+            }
+        }
+        else if (Detail.Error is { } err)
+        {
+            <div class="card error">@err</div>
+        }
+        else
+        {
+            <div class="card muted">Loading…</div>
+        }
+    </section>
+</div>
+
+@code {
+    [Parameter] public string? JobId { get; set; }
+
+    private static readonly HashSet<string> JobWidgets =
+        ["AgentActivity", "SpecReview", "PlanReview", "ApprovalChain", "IterationHistory", "InstitutionalReports", "AuditTrail"];
+
+    protected override void OnInitialized() => Observe(Session, Detail);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (JobId is not null && JobId != Detail.JobId) await Detail.LoadAsync(JobId);
+    }
+
+    private void Select(string id) => Nav.NavigateTo($"jobs/{id}");
+}

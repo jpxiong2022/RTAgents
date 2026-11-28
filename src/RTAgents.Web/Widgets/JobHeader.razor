@@ -1,0 +1,25 @@
+@inject JobDetailViewModel Vm
+
+@if (Vm.Job is { } job)
+{
+    <div class="card jobhead">
+        <div>
+            <h1>@job.Label</h1>
+            <div class="muted small">@job.Id · @job.Mode agents · @job.Tps · started by @job.CreatedBy @job.CreatedUtc.ToLocalTime().ToString("g")</div>
+        </div>
+        <div class="right">
+            <StatusBadge Status="job.Status" />
+            <div class="muted small">Phase: @job.Phase</div>
+            @if (Vm.CanCancel) { <button class="btn ghost small danger" @onclick="Vm.CancelAsync">Cancel job</button> }
+        </div>
+    </div>
+    @if (job.FailureReason is { } f && job.Status is JobStatus.Failed or JobStatus.Cancelled or JobStatus.Interrupted)
+    {
+        <div class="card error">@f</div>
+    }
+    @if (Vm.ActionMessage is { } m) { <div class="card note">@m</div> }
+}
+
+@code {
+    protected override void OnInitialized() => Observe(Vm);
+}

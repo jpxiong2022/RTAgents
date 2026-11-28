@@ -1,0 +1,67 @@
+@inject JobListViewModel List
+@inject SessionViewModel Session
+
+<div class="card">
+    <div class="card-head">
+        <h2>Planning jobs</h2>
+        <button class="btn ghost small" @onclick="List.LoadAsync" title="Refresh">↻</button>
+    </div>
+
+    @if (Session.Has("job.start"))
+    {
+        <details class="start" open="@(List.Jobs.Count == 0)">
+            <summary>Start a job</summary>
+            <div class="form-row">
+                <label>Label <input @bind="_label" placeholder="Simulator prostate" /></label>
+            </div>
+            <div class="form-row">
+                <label>Agents
+                    <select @bind="_mode">
+                        <option value="offline">Rule-based (no LLM cost)</option>
+                        <option value="llm">LLM agents</option>
+                    </select>
+                </label>
+                <label>Case seed <input type="number" @bind="_seed" min="1" /></label>
+                <label>Optimizations <input type="number" @bind="_maxOpt" min="1" max="50" /></label>
+            </div>
+            <p class="muted small">Runs on the simulated planning system. Eclipse jobs come with patient selection.</p>
+            <button class="btn primary" disabled="@List.Busy" @onclick="StartAsync">Start</button>
+        </details>
+    }
+    @if (List.Error is { } err) { <p class="error-text">@err</p> }
+
+    <ul class="joblist">
+        @foreach (var j in List.Jobs)
+        {
+            <li class="@(j.Id == SelectedId ? "selected" : "")" @onclick="() => OnSelect.InvokeAsync(j.Id)">
+                <div class="row1"><span class="label">@j.Label</span><StatusBadge Status="j.Status" /></div>
+                <div class="row2 muted small">@j.Phase · @j.CreatedBy · @j.CreatedUtc.ToLocalTime().ToString("MMM d HH:mm")</div>
+                @if (j.PendingReview is { } p)
+                {
+                    <div class="row3 small">Awaiting @(p.Kind == "spec" ? "spec review" : $"{p.Role ?? "plan"} review ({p.Step}/{p.TotalSteps})")</div>
+                }
+            </li>
+        }
+        @if (List.Jobs.Count == 0) { <li class="muted empty">No jobs yet.</li> }
+    </ul>
+</div>
+
+@code {
+    [Parameter] public string? SelectedId { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+    private string? _label;
+    private string _mode = "offline";
+    private int _seed = 42, _maxOpt = 12;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Observe(List, List.Jobs);
+        await List.LoadAsync();
+    }
+
+    private async Task StartAsync()
+    {
+        var job = await List.StartAsync(new StartJobRequest(_label, _mode, "simulator", _seed, _maxOpt));
+        if (job is not null) await OnSelect.InvokeAsync(job.Id);
+    }
+}

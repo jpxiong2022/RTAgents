@@ -1,0 +1,34 @@
+@inject JobDetailViewModel Vm
+
+<div class="card">
+    <h2>Optimization history</h2>
+    @if (Vm.Iterations.Count == 0) { <p class="muted">No iterations yet.</p> }
+    else
+    {
+        <table class="grid">
+            <thead><tr><th>#</th><th>Score</th><th>Goals</th><th>Hard</th><th>MU</th><th>By</th></tr></thead>
+            <tbody>
+                @foreach (var it in Vm.Iterations)
+                {
+                    <tr class="@(it.Index == Vm.Selected?.Index ? "selected" : "")">
+                        <td>@it.Index@(it.Index == Vm.Selected?.Index ? " ★" : "")</td><td>@it.Score.Score.ToString("F1")</td>
+                        <td>@it.Score.GoalsMet/@it.Score.GoalsTotal</td><td>@(it.Score.HardConstraintsMet ? "✓" : "✗")</td>
+                        <td>@it.MonitorUnits.ToString("F0")</td><td class="small">@it.Actor</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <p class="muted small">★ = the plan in the planning system now.</p>
+    }
+    @if (Vm.Context?.Critiques is { Count: > 0 } critiques)
+    {
+        <h3>Critic</h3>
+        <ul class="plain">
+            @foreach (var c in critiques) { <li><strong>@c.Verdict</strong> — @c.Summary</li> }
+        </ul>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Observe(Vm);
+}

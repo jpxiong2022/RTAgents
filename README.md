@@ -53,18 +53,24 @@ Options: `--mode offline|llm`, `--settings FILE`, `--model "<profile>"` (default
 | `RTAgents.Agents` | Agent definitions (prompts in `Prompts/*.md`, output schemas) and heuristic baseline agents |
 | `RTAgents.Orchestration` | Workflow state machine, critique loop, human gates, report renderer |
 | `RTAgents.Cli` | Demo runner |
-| `RTAgents.Server` | API for the UIs: jobs (SQLite), roles/permissions from AD groups, role dashboards, approval chain, live updates (SignalR) |
+| `RTAgents.Server` | API for the UIs: jobs (SQLite), roles/permissions from AD groups, role dashboards, approval chain, live updates (SignalR); also serves the web dashboard |
+| `RTAgents.Client` | Shared by web and desktop UIs: typed API client, live-update client, MVVM view-models (session, job queue, job detail/review) |
+| `RTAgents.Web` | Web dashboard (Blazor WebAssembly): role-based widgets — job queue, agent activity, goals, draft plan with DVH chart, approval chain, history, reports, audit |
 | `tests/RTAgents.Tests` | Unit + end-to-end tests (offline) |
 | `protocols/` | Protocol JSON files (TG-263 names; `PTV` = prescription target) |
 
-## Server (API for the dashboards)
+## Server and web dashboard
 
-`RTAgents.Server` is the single backend for the planned Avalonia desktop and Blazor web dashboards
-(decision record: [docs/ARCHITECTURE.md §12a](docs/ARCHITECTURE.md)).
+`RTAgents.Server` is the single backend for the Blazor web dashboard and the planned Avalonia desktop app
+(decision record: [docs/ARCHITECTURE.md §12a](docs/ARCHITECTURE.md)). It also serves the web dashboard:
 
 ```bash
 dotnet run --project src/RTAgents.Server --launch-profile http
 ```
+
+Open http://localhost:5238. In Development you pick a test user (planner, plan checker, physician, CT simulator);
+each role sees its own widgets. Start a simulator job, approve the goals, then walk the plan through the approval
+chain — the draft plan widget shows the goals table, DVH chart (with goal markers) and automated checks.
 
 - **Sign-in:** Windows (Negotiate) for domain users. In Development, sign in with headers `X-RTAgents-User` and
   `X-RTAgents-Groups` (comma-separated AD groups); refused outside the Development environment.
@@ -167,8 +173,8 @@ To add another provider, implement `IAgentRunner` (see `src/RTAgents.Llm/Provide
 
 ## Status
 
-Implemented: everything above, running end to end on the simulator. Server API foundation done; desktop and web
-dashboards not started.
+Implemented: everything above, running end to end on the simulator. Server API, shared client library and web
+dashboard done (simulator jobs); Avalonia desktop not started.
 Eclipse: adapter to the AIService bridge implemented and tested against a simulator-backed fake bridge; not yet run
 against a real Eclipse system. Not yet: knowledge-based DVH prediction,
 similar-plan retrieval, web review UI, retrospective benchmark harness. The LLM runners are tested end to end against
