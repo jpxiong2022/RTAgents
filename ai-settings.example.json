@@ -1,0 +1,39 @@
+{
+  // Copy to ai-settings.json (git-ignored) and fill in. Empty keys/endpoints fall back to environment variables:
+  // ANTHROPIC_API_KEY, AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY.
+  "providers": {
+    "anthropic": { "apiKey": "" },
+    "azureOpenAI": {
+      // Resource endpoint; "/openai/v1/" is appended automatically.
+      "endpoint": "https://YOUR-RESOURCE.openai.azure.com/",
+      "apiKey": "",
+      // true = Microsoft Entra ID via DefaultAzureCredential (az login / managed identity) instead of apiKey.
+      "useEntraId": false
+    },
+    "openAI": { "apiKey": "", "endpoint": "" },
+    "google": { "apiKey": "" }
+  },
+
+  // Display name -> model. For AzureOpenAI, "model" is your DEPLOYMENT name.
+  // "effort": Anthropic effort (low|medium|high|max). For OpenAI/Azure it is sent as reasoning effort:
+  // set it ONLY for reasoning models (o-series, gpt-5 family); leave it out for gpt-4o / gpt-4o-mini.
+  // Models without function calling (e.g. o1-preview, o1-mini) cannot run RTAgents agents.
+  "models": {
+    "Claude Opus 5.5":       { "provider": "Anthropic",   "model": "claude-opus-5-5", "effort": "high" },
+    "Claude Sonnet 5.5":     { "provider": "Anthropic",   "model": "claude-sonnet-5-5", "effort": "high" },
+    "GPT-4o (Azure)":        { "provider": "AzureOpenAI", "model": "gpt-4o" },
+    "GPT-4o mini (Azure)":   { "provider": "AzureOpenAI", "model": "gpt-4o-mini" },
+    "GPT-4o (OpenAI)":       { "provider": "OpenAI",      "model": "gpt-4o" },
+    "Gemini (Google)":       { "provider": "Google",      "model": "gemini-2.5-pro" }
+  },
+
+  // Model used by every agent not listed in agentModels.
+  "defaultModel": "Claude Opus 5.5",
+
+  // Optional per-agent overrides. Agents: Intake, Protocol, StructurePrep, BeamGeometry, Optimization, Critic, Report.
+  // Example: a critic from a different model family gives a less correlated second opinion.
+  "agentModels": {
+    // "Critic": "GPT-4o (Azure)",
+    // "Intake": "GPT-4o mini (Azure)"
+  }
+}

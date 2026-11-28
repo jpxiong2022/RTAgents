@@ -1,0 +1,29 @@
+{
+  // EXAMPLE PROTOCOL for development with the simulator. Values are illustrative only — NOT for clinical use.
+  // Replace with your institution's approved protocol. Structure ids are TG-263 names; "PTV" = prescription target.
+  "id": "PROSTATE_VMAT_70Gy_28fx_EXAMPLE",
+  "name": "Prostate VMAT 70 Gy / 28 fx (example)",
+  "diseaseSite": "Prostate",
+  "technique": "VMAT",
+  "totalDoseGy": 70.0,
+  "fractions": 28,
+  "disclaimer": "Illustrative example values for software development only. Not a clinical protocol.",
+  "goals": [
+    { "id": "PTV_D95",     "structureId": "PTV",          "metric": "D95%",   "comparator": "GreaterOrEqual", "value": 66.5, "tier": "TargetCoverage" },
+    { "id": "PTV_Dmax",    "structureId": "PTV",          "metric": "Dmax",   "comparator": "LessOrEqual",    "value": 74.9, "tier": "TargetQuality" },
+    { "id": "Rectum_V65",  "structureId": "Rectum",       "metric": "V65Gy",  "comparator": "LessOrEqual",    "value": 13,   "tier": "HardConstraint" },
+    { "id": "Rectum_V60",  "structureId": "Rectum",       "metric": "V60Gy",  "comparator": "LessOrEqual",    "value": 15,   "tier": "HardConstraint" },
+    { "id": "Rectum_V50",  "structureId": "Rectum",       "metric": "V50Gy",  "comparator": "LessOrEqual",    "value": 22,   "tier": "OarSparing" },
+    { "id": "Bladder_V65", "structureId": "Bladder",      "metric": "V65Gy",  "comparator": "LessOrEqual",    "value": 25,   "tier": "HardConstraint" },
+    { "id": "Bladder_V40", "structureId": "Bladder",      "metric": "V40Gy",  "comparator": "LessOrEqual",    "value": 20,   "tier": "OarSparing" },
+    { "id": "FemHeadL_Dmax", "structureId": "Femur_Head_L", "metric": "Dmax", "comparator": "LessOrEqual",    "value": 50,   "tier": "HardConstraint" },
+    { "id": "FemHeadR_Dmax", "structureId": "Femur_Head_R", "metric": "Dmax", "comparator": "LessOrEqual",    "value": 50,   "tier": "HardConstraint" },
+    { "id": "PenileBulb_Dmean", "structureId": "PenileBulb", "metric": "Dmean", "comparator": "LessOrEqual",  "value": 50,   "tier": "OarSparing" }
+  ],
+  "startingObjectives": [
+    { "structureId": "PTV",     "kind": "Lower", "doseGy": 70.0, "volumePercent": 100, "priority": 120 },
+    { "structureId": "PTV",     "kind": "Upper", "doseGy": 73.5, "volumePercent": 0,   "priority": 100 },
+    { "structureId": "Rectum",  "kind": "Upper", "doseGy": 60.0, "volumePercent": 20,  "priority": 60 },
+    { "structureId": "Bladder", "kind": "Upper", "doseGy": 60.0, "volumePercent": 25,  "priority": 50 }
+  ]
+}
