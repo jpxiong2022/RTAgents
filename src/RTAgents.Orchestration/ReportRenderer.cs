@@ -61,6 +61,22 @@ public static class ReportRenderer
             sb.AppendLine();
         }
 
+        if (ctx.ExternalReports.Count > 0)
+        {
+            sb.AppendLine("## Institutional reports — review required");
+            sb.AppendLine();
+            sb.AppendLine("Produced by institutional tools on this draft. Their content is not summarized here and was not read by the AI agents.");
+            sb.AppendLine();
+            foreach (var r in ctx.ExternalReports)
+            {
+                var mark = r.Status == ExternalReportStatus.Completed ? "📄" : "⚠️";
+                var link = r.File is null ? "" : $" — [{r.File}]({r.File.Replace('\\', '/')})";
+                var err = r.Error is null ? "" : $" — {r.Error}";
+                sb.AppendLine($"- {mark} **{r.Name}** (`{r.Action}`): {r.Status}{link}{err}");
+            }
+            sb.AppendLine();
+        }
+
         if (ctx.Spec?.Notes.Count > 0 || ctx.CaseSummary?.Issues.Count > 0 || ctx.ProtocolSelection?.Warnings.Count > 0)
         {
             sb.AppendLine("## Notes and warnings");

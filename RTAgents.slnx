@@ -6,6 +6,7 @@
     <Project Path="src/RTAgents.Llm/RTAgents.Llm.csproj" />
     <Project Path="src/RTAgents.Orchestration/RTAgents.Orchestration.csproj" />
     <Project Path="src/RTAgents.QA/RTAgents.QA.csproj" />
+    <Project Path="src/RTAgents.Server/RTAgents.Server.csproj" />
     <Project Path="src/RTAgents.Tools/RTAgents.Tools.csproj" />
     <Project Path="src/RTAgents.Tps.Abstractions/RTAgents.Tps.Abstractions.csproj" />
     <Project Path="src/RTAgents.Tps.EsapiService/RTAgents.Tps.EsapiService.csproj" />

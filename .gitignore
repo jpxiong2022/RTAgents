@@ -495,3 +495,7 @@ identity-vault*
 tps-settings.json
 job.json
 jobs/
+
+# Server data (jobs database, run folders)
+src/RTAgents.Server/data/
+data/

@@ -13,7 +13,9 @@ public sealed record WorkflowOptions(
     int MaxOptimizations = 12,
     int MaxCritiqueRounds = 2,
     int MaxHumanRevisionRounds = 2,
-    string? OutputDirectory = null);
+    string? OutputDirectory = null,
+    // Institutional reports (PCT, DVHSummary, …) run on every draft before the report and human review.
+    IPlanReportProvider? Reports = null);
 
 public sealed record WorkflowResult(PlanningContext Context, string ReportMarkdown, bool Succeeded);
 
@@ -77,6 +79,17 @@ public sealed class PlanningWorkflow(
 
                 await Enter(ctx, WorkflowPhase.DeterministicQa, ct);
                 ctx.QaFindings = (await qa.RunAsync(tps, ctx, ct)).ToList();
+
+                if (options.Reports is { } reports)
+                {
+                    await Enter(ctx, WorkflowPhase.InstitutionalReports, ct);
+                    var dir = Path.Combine(options.OutputDirectory ?? Path.GetTempPath(), "reports");
+                    ctx.ExternalReports = (await reports.RunAsync(dir, $"round{humanRound + 1}_", ct)).ToList();
+                    foreach (var r in ctx.ExternalReports)
+                        Report($"{r.Name}: {r.Status}{(r.File is null ? "" : $" → {r.File}")}");
+                    await audit.LogAsync(ctx.Case.JobId, "reports.institutional", "orchestrator",
+                        ctx.ExternalReports.Select(r => new { r.Name, r.Action, r.Status, r.File }), ct);
+                }
 
                 await Enter(ctx, WorkflowPhase.Report, ct);
                 var narrative = await agents.Reporter.RunAsync(Brief.Report(ctx), Tools(agents.Reporter.Name), ct);
@@ -226,6 +239,8 @@ public sealed class PlanningWorkflow(
             optimizer = ctx.OptimizationResults.LastOrDefault(),
             critique = ctx.Critiques.LastOrDefault(),
             qa = ctx.QaFindings.Where(f => !f.Passed),
+            // Status only: report content can contain identifiers and is never sent to a model.
+            institutionalReports = ctx.ExternalReports.Select(r => new { r.Name, r.Status }),
             notes = (ctx.CaseSummary?.Issues ?? []).Concat(ctx.ProtocolSelection?.Warnings ?? []).Concat(ctx.Spec?.Notes ?? []),
             ctx.HumanComments,
         }, true);

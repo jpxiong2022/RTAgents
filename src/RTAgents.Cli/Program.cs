@@ -1,6 +1,7 @@
 ﻿using RTAgents.Agents;
 using RTAgents.Agents.Heuristic;
 using RTAgents.Core.Audit;
+using RTAgents.Core.Contracts;
 using RTAgents.Core.Privacy;
 using RTAgents.Core.Protocols;
 using RTAgents.Llm;
@@ -49,6 +50,7 @@ var jobId = "job-" + Pseudonyms.New()[3..];
 
 // ---- TPS: simulator or the Eclipse bridge ------------------------------------------------------------------
 ITpsSession tps;
+IPlanReportProvider? reportProvider = null;
 PhiGuard phiGuard = PhiGuard.Generic();   // simulator: no real patient, generic rules only
 string tpsLabel;
 if (opts.Tps == "esapi")
@@ -100,6 +102,8 @@ if (opts.Tps == "esapi")
         return 2;
     }
     tps = new EsapiServiceTpsSession(client, tpsSettings, job, jobId);
+    if (tpsSettings.Reports.Count > 0)
+        reportProvider = new AiServiceReportProvider(MaiteClient.CreateHttpClient(system, 120), tpsSettings, job, entry.Pseudonym);
     tpsLabel = $"Eclipse '{job.System}' patient {entry.Pseudonym} plan {job.PlanId}";
 }
 else
@@ -120,9 +124,9 @@ AgentSet agents = llm is null
     ? HeuristicAgentSet.Create(registry)
     : AgentCatalog.CreateLlmAgentSet(LlmRunnerFactory.Create(llm, registry, audit, phiGuard, jobId), llm.ResolveForAgent);
 
-IHumanReviewGate gate = opts.Interactive ? new ConsoleReviewGate(Console.In, Console.Out) : new AutoApproveGate();
+IHumanReviewGate gate = opts.Interactive ? new ConsoleReviewGate(Console.In, Console.Out, outDir) : new AutoApproveGate();
 var workflow = new PlanningWorkflow(agents, protocols, new QaEngine(), gate, audit,
-    new WorkflowOptions(MaxOptimizations: opts.MaxOptimizations, OutputDirectory: outDir));
+    new WorkflowOptions(MaxOptimizations: opts.MaxOptimizations, OutputDirectory: outDir, Reports: reportProvider));
 workflow.Progress += msg => Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] {msg}");
 
 Console.WriteLine($"RTAgents — job {jobId} — mode {opts.Mode} — {tpsLabel}");
@@ -135,7 +139,9 @@ await using (tps) result = await workflow.RunAsync(tps, cts.Token);
 Console.WriteLine();
 if (!opts.Interactive && result.ReportMarkdown.Length > 0) Console.WriteLine(result.ReportMarkdown);
 Console.WriteLine(result.Succeeded ? "✓ Draft plan ready for review." : $"✗ Workflow failed: {result.Context.FailureReason}");
-Console.WriteLine($"Artifacts: {outDir} (report.md, context.json, audit.jsonl)");
+Console.WriteLine($"Artifacts: {outDir} (report.md, context.json, audit.jsonl{(result.Context.ExternalReports.Count > 0 ? ", reports/" : "")})");
+foreach (var r in result.Context.ExternalReports)
+    Console.WriteLine($"  {(r.Status == ExternalReportStatus.Completed ? "📄" : "⚠️")} {r.Name}: {r.Status}{(r.File is null ? "" : $" — {Path.Combine(outDir, r.File)}")} — review before sign-off");
 return result.Succeeded ? 0 : 1;
 
 internal sealed record CliOptions(

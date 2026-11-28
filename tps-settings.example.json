@@ -21,5 +21,15 @@
   // MAITE.Agent command for cumulative DVH curves (called through /api/v1/eclipse/run).
   "dvhCurvesCommand": "get-dvh-curves",
   "doseRateMuPerMin": 600,
-  "requestTimeoutSec": 1800
+  "requestTimeoutSec": 1800,
+
+  // Institutional reports run on every draft through the AIService job queue (/api/trigger/async).
+  // "action" must be a key of AIService's ActionCommands; patientId/courseId/planId are added automatically.
+  // Reports are saved to runs/<job>/reports/, shown at the review step, and never sent to a model.
+  "reports": [
+    { "name": "Plan check (PCT)", "action": "PCT", "fields": { "siteId": "PROSTATE" } },
+    { "name": "DVH summary", "action": "DVHSummary", "fields": { "TemplateId": "Standard_Prostate_Summary" } }
+  ],
+  "reportTimeoutSec": 1800,
+  "reportPollSec": 5
 }

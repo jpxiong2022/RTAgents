@@ -28,8 +28,8 @@ public sealed class AutoApproveGate : IHumanReviewGate
         Task.FromResult(ReviewDecision.Approve("auto"));
 }
 
-/// <summary>Asks on the console.</summary>
-public sealed class ConsoleReviewGate(TextReader input, TextWriter output) : IHumanReviewGate
+/// <summary>Asks on the console. Shows institutional report files (from <paramref name="runDirectory"/>) before the plan decision.</summary>
+public sealed class ConsoleReviewGate(TextReader input, TextWriter output, string? runDirectory = null, int maxReportLines = 80) : IHumanReviewGate
 {
     public Task<ReviewDecision> ReviewSpecAsync(PlanningContext ctx, CancellationToken ct)
     {
@@ -43,7 +43,22 @@ public sealed class ConsoleReviewGate(TextReader input, TextWriter output) : IHu
     public Task<ReviewDecision> ReviewPlanAsync(PlanningContext ctx, string reportMarkdown, CancellationToken ct)
     {
         output.WriteLine("\n" + reportMarkdown);
+        ShowInstitutionalReports(ctx);
         return Ask("Hand this draft to the physician? [Y/n or a change request, e.g. 'spare rectum more']");
+    }
+
+    private void ShowInstitutionalReports(PlanningContext ctx)
+    {
+        foreach (var r in ctx.ExternalReports.Where(r => r.File is not null))
+        {
+            var path = runDirectory is null ? r.File! : Path.Combine(runDirectory, r.File!);
+            output.WriteLine($"\n=== {r.Name} ({r.Status}) — {path} ===");
+            if (!File.Exists(path)) { output.WriteLine("(file not found)"); continue; }
+            if (Path.GetExtension(path) is not (".txt" or ".json" or ".md" or ".csv")) { output.WriteLine("(open the file to review)"); continue; }
+            var lines = File.ReadLines(path).Take(maxReportLines + 1).ToList();
+            foreach (var l in lines.Take(maxReportLines)) output.WriteLine("  " + l);
+            if (lines.Count > maxReportLines) output.WriteLine($"  … (truncated; open the file for the full report)");
+        }
     }
 
     private Task<ReviewDecision> Ask(string prompt)

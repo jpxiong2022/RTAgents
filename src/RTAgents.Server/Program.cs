@@ -1,0 +1,126 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Negotiate;
+using Microsoft.AspNetCore.Authorization;
+using RTAgents.Server.Jobs;
+using RTAgents.Server.Security;
+
+// RTAgents.Server — one API for every UI (Avalonia desktop, Blazor web). See docs/ARCHITECTURE.md §12a.
+//   REST  /api/*        jobs, reviews, dashboards (permission-checked)
+//   Live  /hubs/jobs    SignalR "jobEvent" messages
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<ServerOptions>(builder.Configuration.GetSection("RTAgents"));
+builder.Services.Configure<AccessOptions>(builder.Configuration.GetSection("RTAgents:Access"));
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var serverOptions = builder.Configuration.GetSection("RTAgents").Get<ServerOptions>() ?? new ServerOptions();
+if (serverOptions.Auth.Mode.Equals("Development", StringComparison.OrdinalIgnoreCase))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("RTAgents:Auth:Mode 'Development' (header sign-in) is only allowed in the Development environment.");
+    builder.Services.AddAuthentication(DevHeaderAuthHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, DevHeaderAuthHandler>(DevHeaderAuthHandler.SchemeName, _ => { });
+}
+else
+{
+    // Windows integrated sign-in (Kerberos/NTLM) for domain users; group membership drives roles.
+    builder.Services.AddAuthentication(NegotiateDefaults.AuthenticationScheme).AddNegotiate();
+}
+builder.Services.AddAuthorization(o => o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddSingleton<AccessResolver>();
+builder.Services.AddSingleton(sp => new JobStore(Path.Combine(Path.GetFullPath(serverOptions.DataDirectory), "jobs.db")));
+builder.Services.AddSingleton<JobRunner>();
+
+var app = builder.Build();
+
+var accessProblems = app.Services.GetRequiredService<AccessResolver>().Options.Validate().ToList();
+if (accessProblems.Count > 0)
+    throw new InvalidOperationException("RTAgents:Access configuration problems:\n  - " + string.Join("\n  - ", accessProblems));
+app.Services.GetRequiredService<JobRunner>(); // marks jobs left over from a previous run as Interrupted
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+
+// ---- Who am I: roles, permissions and the dashboard layout for this user ------------------------------------
+app.MapGet("/api/me", (HttpContext http, AccessResolver access) =>
+{
+    var me = access.Resolve(http.User);
+    return Results.Ok(new
+    {
+        me.Name, me.Roles, me.Permissions,
+        dashboard = me.Dashboard.Select(w => new { id = w, title = Widgets.Catalog[w] }),
+    });
+});
+app.MapGet("/api/widgets", () => Results.Ok(Widgets.Catalog));
+
+// ---- Jobs ----------------------------------------------------------------------------------------------------
+var jobs = app.MapGroup("/api/jobs");
+
+jobs.MapGet("/", (JobStore store) => Results.Ok(store.List())).RequirePermission(Permissions.JobView);
+
+jobs.MapPost("/", (StartJobRequest req, HttpContext http, JobRunner runner) =>
+{
+    var (job, error) = runner.Start(req, http.Access().Name);
+    return job is null ? Results.BadRequest(new { error }) : Results.Created($"/api/jobs/{job.Id}", job);
+}).RequirePermission(Permissions.JobStart);
+
+jobs.MapGet("/{id}", (string id, JobStore store) => store.Get(id) is { } j
+    ? Results.Ok(new { job = j, reviews = store.Reviews(id) })
+    : Results.NotFound()).RequirePermission(Permissions.JobView);
+
+jobs.MapGet("/{id}/events", (string id, long? after, JobStore store) =>
+    Results.Ok(store.Events(id, after ?? 0))).RequirePermission(Permissions.JobView);
+
+jobs.MapGet("/{id}/report", (string id, JobStore store) =>
+{
+    var j = store.Get(id);
+    var path = j is null ? null : Path.Combine(j.RunDirectory, "report.md");
+    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "text/markdown") : Results.NotFound();
+}).RequirePermission(Permissions.JobView);
+
+jobs.MapGet("/{id}/context", (string id, JobStore store) =>
+{
+    var j = store.Get(id);
+    var path = j is null ? null : Path.Combine(j.RunDirectory, "context.json");
+    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "application/json") : Results.NotFound();
+}).RequirePermission(Permissions.JobView);
+
+jobs.MapGet("/{id}/audit", (string id, JobStore store) =>
+{
+    var j = store.Get(id);
+    var path = j is null ? null : Path.Combine(j.RunDirectory, "audit.jsonl");
+    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "application/x-ndjson") : Results.NotFound();
+}).RequirePermission(Permissions.AuditView);
+
+// Review decision for whatever the job is waiting on (spec, or the current plan-review step). Role and
+// four-eyes checks happen in the gate; the generic permission check is per step.
+jobs.MapPost("/{id}/review", (string id, ReviewRequest body, HttpContext http, JobRunner runner) =>
+{
+    var gate = runner.GateFor(id);
+    if (gate is null) return Results.Conflict(new { error = "Job is not running." });
+    var (result, message) = gate.Submit(http.Access(), body.Approve, body.Comment);
+    return result switch
+    {
+        ReviewSubmitResult.Accepted => Results.Ok(new { message }),
+        ReviewSubmitResult.NoPendingReview => Results.Conflict(new { error = message }),
+        ReviewSubmitResult.Forbidden => Results.Json(new { error = message }, statusCode: StatusCodes.Status403Forbidden),
+        _ => Results.BadRequest(new { error = message }),
+    };
+});
+
+jobs.MapPost("/{id}/cancel", (string id, HttpContext http, JobRunner runner) =>
+    runner.Cancel(id, http.Access().Name) ? Results.Accepted() : Results.Conflict(new { error = "Job is not running." }))
+    .RequirePermission(Permissions.JobCancel);
+
+app.MapHub<JobsHub>("/hubs/jobs");
+
+app.Run();
+
+public sealed record ReviewRequest(bool Approve, string? Comment);
+
+public partial class Program;

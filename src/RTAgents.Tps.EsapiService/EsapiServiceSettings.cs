@@ -25,6 +25,11 @@ public sealed class EsapiServiceSettings
     /// <summary>Outer HTTP timeout. Must exceed the bridge's optimize timeout (1200 s by default).</summary>
     public int RequestTimeoutSec { get; set; } = 1800;
 
+    /// <summary>Institutional reports run through the AIService job queue on every draft (e.g. PCT, DVHSummary).</summary>
+    public List<ReportAction> Reports { get; set; } = [];
+    public int ReportTimeoutSec { get; set; } = 1800;
+    public int ReportPollSec { get; set; } = 5;
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         ReadCommentHandling = JsonCommentHandling.Skip,
@@ -98,6 +103,9 @@ public sealed class EsapiJob
     public string MachineId { get; set; } = "";
     public IsocenterMm? Isocenter { get; set; }
 
+    /// <summary>Per-action payload fields for this job, e.g. { "PCT": { "siteId": "PROSTATE" } }. Override settings defaults.</summary>
+    public Dictionary<string, Dictionary<string, string>> ReportFields { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     [JsonIgnore] public Prescription Prescription => new(TargetId, TotalDoseGy, Fractions);
 
     public static EsapiJob Load(string path)
@@ -107,6 +115,7 @@ public sealed class EsapiJob
             ReadCommentHandling = JsonCommentHandling.Skip,
             AllowTrailingCommas = true,
         }) ?? throw new InvalidDataException($"Empty job file {path}.");
+        job.ReportFields = new(job.ReportFields, StringComparer.OrdinalIgnoreCase); // JSON drops the comparer
         job.Validate();
         return job;
     }
@@ -127,3 +136,11 @@ public sealed class EsapiJob
 }
 
 public sealed record IsocenterMm(double X, double Y, double Z);
+
+/// <summary>One AIService action (a key of its <c>ActionCommands</c>). Fields are added to the payload as-is.</summary>
+public sealed class ReportAction
+{
+    public string Name { get; set; } = "";
+    public string Action { get; set; } = "";
+    public Dictionary<string, string> Fields { get; set; } = new();
+}

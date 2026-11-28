@@ -94,6 +94,9 @@ route runs a `MAITE.Agent.exe` command with a per-patient lock). `RTAgents.Tps.E
 `ITpsSession` over it: plan-ID prefix and per-system `allowWrites` guards, patient ID scrubbed from everything the
 agents see, one batched `get-dvh-curves` call per dose state, and restore-by-reoptimization
 (`ITpsSession.RestoreIsExact = false`, followed by re-evaluation of the plan actually in Eclipse).
+After deterministic QA, an `InstitutionalReports` phase runs the configured AIService actions (PCT, DVHSummary, …)
+through its job queue (`IPlanReportProvider`); report files go to the run folder for reviewers and only name/status
+reach the agents.
 
 ### Why a separate TPS gateway process
 
@@ -409,8 +412,51 @@ Implementation notes for the LLM layer:
 | **1. ESAPI gateway** | net48 gateway with gRPC; read case, structures, DVH; snapshot/restore; then structure ops, beams, objectives, optimize, dose calc — on a research DB. |
 | **2. Single-site MVP** | Prostate VMAT: Intake → Protocol → Structure Prep → fixed beam template → Optimization loop → deterministic QA → Report. Human gate at the end only. |
 | **3. Critic + knowledge** | Plan Critic agent, similar-plan retrieval and achievable-DVH prediction, PlanScore, retrospective benchmark. |
-| **4. Expand** | H&N (multi-level Rx, many OARs), lung, breast; Beam Geometry agent; Blazor review UI with "replan with feedback". |
+| **4. Expand** | H&N (multi-level Rx, many OARs), lung, breast; Beam Geometry agent; role-based dashboards (Avalonia desktop + Blazor web, see 12a) with "replan with feedback". |
 | **5. Clinical readiness** | Validation study, risk management file, deployment hardening, monitoring. |
+
+## 12a. User interfaces — decision record (2026-11-28)
+
+**Context.** RTAgents needs dashboards for several user groups — CT simulator, planner, plan checker (physics),
+physician — on the web, Windows and macOS, that look and behave alike. The UI includes medical imaging and 3D
+(CT slices, dose wash, isodose lines, contours, 3D anatomy), and should use the GPU and memory of Mac and Windows
+workstations.
+
+**Decision.**
+
+```
+RTAgents.Server  (ASP.NET Core: REST + SignalR; jobs, workflow, roles/permissions, approval chain, audit)
+   ▲                                  ▲
+RTAgents.Client (shared C#: API client, models, MVVM view-models, role/layout config)
+   ▲                                  ▲
+RTAgents.Desktop (Avalonia)        RTAgents.Web (Blazor)
+Windows + macOS, native GPU        dashboard: queues, reviews, approvals,
+full imaging: CT/dose/contours,    DVH, reports, simple slice view
+MPR, 3D
+```
+
+1. **One server owns all logic and enforces permissions.** UIs are clients; hiding a widget is not security.
+2. **Desktop: Avalonia** (native rendering, direct GPU interop — Metal on macOS, Direct3D/Vulkan on Windows; full .NET
+   memory, threads and SIMD for large volumes). Chosen over Blazor/MAUI Hybrid (browser engine, WebGL/WebGPU sandbox,
+   JS memory limits) and native MAUI (weak 3D, especially on macOS).
+3. **Web: Blazor**, lighter — workflow, review and approval screens, DVH and reports; no heavy 3D.
+4. **Same behaviour** from shared view-models, permissions and server-side dashboard layouts; **same look** from one
+   design system (tokens, typography, widget names/order) applied to both view layers.
+5. **Role-based dashboards**: roles map to AD groups; each role has a widget list and permissions; the plan review is a
+   configurable **approval chain** (e.g. Planner → PlanChecker → Physician). Any step can send the plan back.
+6. **Identity**: the server re-identifies (identity vault) only for roles allowed to see it, and logs the access; AI
+   agents keep seeing pseudonyms.
+
+**Consequences.** Two view layers (logic shared). The 3D imaging engine is ours to build/integrate — the riskiest
+piece, so the first desktop milestone is rendering a de-identified planning CT with dose wash and contours on both macOS
+and Windows (candidate: a modern cross-platform GPU layer mapping to Metal/D3D/Vulkan hosted in Avalonia; avoid
+deprecated OpenGL on macOS). A viewer used for treatment decisions is medical-device software: validation applies.
+Final treatment approval always stays in Eclipse.
+
+**Order.** (1) Server foundation — *in progress*: REST API + live updates, persistent jobs, Windows sign-in, roles,
+permissions, web-driven review gates and approval chain. (2) Shared client library. (3) Web dashboard (planner, plan
+checker) on the simulator. (4) Avalonia desktop — imaging-engine milestone first. (5) Physician and CT-simulator views,
+admin screen for role layouts.
 
 ---
 

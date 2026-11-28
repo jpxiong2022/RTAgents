@@ -21,5 +21,10 @@
 
   "machineId": "YOUR-LINAC-ID",
   // Isocenter in Eclipse patient (DICOM) coordinates, mm.
-  "isocenter": { "x": 0.0, "y": 0.0, "z": 0.0 }
+  "isocenter": { "x": 0.0, "y": 0.0, "z": 0.0 },
+
+  // Optional per-job report fields; override the defaults in tps-settings.json.
+  "reportFields": {
+    "PCT": { "siteId": "PROSTATE" }
+  }
 }

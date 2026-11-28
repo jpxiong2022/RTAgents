@@ -15,6 +15,7 @@ public enum WorkflowPhase
     Optimization,
     Critique,
     DeterministicQa,
+    InstitutionalReports,
     Report,
     HumanReview,
     Completed,
@@ -50,6 +51,9 @@ public sealed class PlanningContext
     public List<OptimizationResult> OptimizationResults { get; init; } = [];
     public List<Critique> Critiques { get; init; } = [];
     public List<QaFinding> QaFindings { get; set; } = [];
+
+    /// <summary>Institutional reports (PCT, DVH summary, …) for the current draft; files live in the run folder.</summary>
+    public List<ExternalReport> ExternalReports { get; set; } = [];
     public PlanReport? Report { get; set; }
     public List<string> HumanComments { get; init; } = [];
     public List<string> PhaseLog { get; init; } = [];

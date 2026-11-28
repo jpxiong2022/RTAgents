@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using RTAgents.Agents.Heuristic;
 using RTAgents.Core.Audit;
+using RTAgents.Core.Contracts;
 using RTAgents.Core.Domain;
 using RTAgents.Orchestration;
 using RTAgents.QA;
@@ -27,6 +28,16 @@ internal sealed class FakeEclipseBridge : HttpMessageHandler
     private readonly Dictionary<string, int> _arcIndex = new();
     public List<(string Method, string Path, JsonNode? Body)> Requests { get; } = [];
     public Func<string, HttpResponseMessage?>? Override { get; set; }
+
+    // ---- AIService job queue (/api/trigger/async, /api/status/{id}) ----
+    public Dictionary<string, (bool Ok, string Text)> QueueResults { get; } = new()
+    {
+        ["PCT"] = (true, $$"""{"plan":"AI_PROST1","patient":"{{PatientId}}","checks":[{"name":"MU","result":"pass"}]}"""),
+        ["DVHSummary"] = (false, $"Template not found for patient {PatientId}"),
+    };
+    public int TooManyRequestsOnce { get; set; }
+    public bool LoseJobs { get; set; }
+    private readonly Dictionary<string, (string Action, int Polls)> _queue = new();
     public string DvhStyle { get; set; } = "object-gy";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -37,6 +48,23 @@ internal sealed class FakeEclipseBridge : HttpMessageHandler
         if (Override?.Invoke(path) is { } overridden) return overridden;
         if (request.Headers.TryGetValues("X-API-Key", out var keys) && keys.Single() != "test-key")
             return Json(new { detail = "Unauthorized" }, HttpStatusCode.Unauthorized);
+
+        if (path == "/api/trigger/async")
+        {
+            if (TooManyRequestsOnce-- > 0) return Json(new { }, HttpStatusCode.TooManyRequests);
+            var id = Guid.NewGuid().ToString("N");
+            _queue[id] = (body!["action"]!.ToString(), 0);
+            return Json(new { jobId = id, status = "Queued", statusUrl = $"/api/status/{id}" }, HttpStatusCode.Accepted);
+        }
+        if (path.StartsWith("/api/status/"))
+        {
+            var id = path["/api/status/".Length..];
+            if (LoseJobs || !_queue.TryGetValue(id, out var q)) return Json(new { error = "not found" }, HttpStatusCode.NotFound);
+            _queue[id] = (q.Action, q.Polls + 1);
+            if (q.Polls == 0) return Json(new { jobId = id, status = "Processing" });
+            var (ok, text) = QueueResults[q.Action];
+            return Json(new { jobId = id, status = ok ? "Completed" : "Failed", result = ok ? text : null, error = ok ? null : text });
+        }
 
         const string p = "/api/v1/eclipse/";
         var route = path.StartsWith(p) ? path[p.Length..] : path;
@@ -337,6 +365,110 @@ public class EsapiServiceTests
         ]));
         await tps.OptimizeAsync(new OptimizationOptions());
         await tps.CalculateDoseAsync();
+    }
+}
+
+public class InstitutionalReportTests
+{
+    private static readonly Func<TimeSpan, CancellationToken, Task> NoDelay = (_, _) => Task.CompletedTask;
+
+    private static EsapiServiceSettings Settings(int timeoutSec = 600) => EsapiServiceSettings.Parse($$"""
+        { "systems": { "develop": { "baseUrl": "http://bridge.test:8080", "apiKey": "test-key", "allowWrites": true } },
+          "reports": [ { "name": "Plan check (PCT)", "action": "PCT", "fields": { "siteId": "DEFAULT" } },
+                       { "name": "DVH summary", "action": "DVHSummary", "fields": { "TemplateId": "Std" } } ],
+          "reportTimeoutSec": {{timeoutSec}} }
+        """);
+
+    private static EsapiJob Job() => new()
+    {
+        System = "develop", PatientId = FakeEclipseBridge.PatientId, CourseId = "C1", PlanId = "AI_PROST1",
+        DiseaseSite = "Prostate", Technique = "VMAT", TargetId = "PTV_7000", TotalDoseGy = 70, Fractions = 28,
+        MachineId = "LINAC1", Isocenter = new IsocenterMm(0, 0, 0),
+        ReportFields = new(StringComparer.OrdinalIgnoreCase) { ["pct"] = new() { ["siteId"] = "PROSTATE" } },
+    };
+
+    private static AiServiceReportProvider Provider(FakeEclipseBridge bridge, EsapiServiceSettings? settings = null)
+    {
+        settings ??= Settings();
+        return new AiServiceReportProvider(MaiteClient.CreateHttpClient(settings.GetSystem("develop"), 60, bridge),
+            settings, Job(), "RT-PSEUDO00001", NoDelay);
+    }
+
+    private static string TempDir() => Path.Combine(Path.GetTempPath(), "rtagents-rep-" + Guid.NewGuid().ToString("N")[..8]);
+
+    [Fact]
+    public async Task Reports_are_queued_polled_and_saved_with_errors_scrubbed()
+    {
+        var bridge = new FakeEclipseBridge { TooManyRequestsOnce = 1 };
+        var dir = TempDir();
+        try
+        {
+            var reports = await Provider(bridge).RunAsync(Path.Combine(dir, "reports"), "round1_", default);
+
+            var submits = bridge.Requests.Where(r => r.Path == "/api/trigger/async").Select(r => r.Body!).ToList();
+            Assert.Equal(3, submits.Count);                                       // one 429 retry, then PCT and DVHSummary
+            Assert.Equal("PROSTATE", submits[1]["siteId"]!.ToString());           // job override beats settings default
+            Assert.Equal(FakeEclipseBridge.PatientId, submits[1]["patientId"]!.ToString());
+            Assert.Equal("AI_PROST1", submits[1]["planId"]!.ToString());
+            Assert.Equal("Std", submits[2]["TemplateId"]!.ToString());
+
+            var pct = reports[0];
+            Assert.Equal(ExternalReportStatus.Completed, pct.Status);
+            Assert.Equal(Path.Combine("reports", "round1_PCT.json"), pct.File);
+            Assert.Contains("\"checks\"", await File.ReadAllTextAsync(Path.Combine(dir, pct.File!)));   // full report kept for reviewers
+
+            var dvh = reports[1];
+            Assert.Equal(ExternalReportStatus.Failed, dvh.Status);
+            Assert.Null(dvh.File);
+            Assert.DoesNotContain(FakeEclipseBridge.PatientId, dvh.Error);
+            Assert.Contains("RT-PSEUDO00001", dvh.Error);
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task Lost_or_slow_jobs_are_reported_never_treated_as_passed()
+    {
+        var dir = TempDir();
+        try
+        {
+            var lost = await Provider(new FakeEclipseBridge { LoseJobs = true }).RunAsync(dir, "", default);
+            Assert.All(lost, r => Assert.Equal(ExternalReportStatus.Failed, r.Status));
+            Assert.Contains("restarted", lost[0].Error);
+
+            var slow = await Provider(new FakeEclipseBridge(), Settings(timeoutSec: -1)).RunAsync(dir, "", default);
+            Assert.All(slow, r => Assert.Equal(ExternalReportStatus.TimedOut, r.Status));
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task Workflow_shows_reports_to_the_reviewer_but_never_to_the_agents()
+    {
+        var bridge = new FakeEclipseBridge();
+        var settings = Settings();
+        var http = MaiteClient.CreateHttpClient(settings.GetSystem("develop"), 60, bridge);
+        var tps = new EsapiServiceTpsSession(new MaiteClient(http, FakeEclipseBridge.PatientId, "RT-PSEUDO00001"), settings, Job(), "job-TEST000001");
+        var outDir = TempDir();
+        var console = new StringWriter();
+        try
+        {
+            var workflow = new PlanningWorkflow(HeuristicAgentSet.Create(ToolRegistry.CreateDefault()), TestData.Protocols(), new QaEngine(),
+                new ConsoleReviewGate(new StringReader("y\ny\n"), console, outDir), NullAuditSink.Instance,
+                new WorkflowOptions(MaxOptimizations: 12, OutputDirectory: outDir, Reports: Provider(bridge, settings)));
+            var result = await workflow.RunAsync(tps);
+
+            Assert.True(result.Succeeded, result.Context.FailureReason);
+            Assert.Contains(WorkflowPhase.InstitutionalReports.ToString(), string.Join("\n", result.Context.PhaseLog));
+            Assert.Contains("Institutional reports — review required", result.ReportMarkdown);
+            Assert.Contains("reports/round1_PCT.json", result.ReportMarkdown);
+            Assert.Contains("\"checks\"", console.ToString());                 // reviewer saw the PCT content at the gate
+
+            // The PCT output contains the patient ID; it must not reach the blackboard (which agents read) or the report.
+            Assert.DoesNotContain(FakeEclipseBridge.PatientId, await File.ReadAllTextAsync(Path.Combine(outDir, "context.json")));
+            Assert.DoesNotContain(FakeEclipseBridge.PatientId, result.ReportMarkdown);
+        }
+        finally { if (Directory.Exists(outDir)) Directory.Delete(outDir, true); }
     }
 }
 

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="..\RTAgents.Orchestration\RTAgents.Orchestration.csproj" />
+    <ProjectReference Include="..\RTAgents.Tps.Simulator\RTAgents.Tps.Simulator.csproj" />
+    <ProjectReference Include="..\RTAgents.Tps.EsapiService\RTAgents.Tps.EsapiService.csproj" />
+    <ProjectReference Include="..\RTAgents.Llm\RTAgents.Llm.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.Negotiate" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\protocols\*.json" LinkBase="protocols" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>

@@ -53,8 +53,32 @@ Options: `--mode offline|llm`, `--settings FILE`, `--model "<profile>"` (default
 | `RTAgents.Agents` | Agent definitions (prompts in `Prompts/*.md`, output schemas) and heuristic baseline agents |
 | `RTAgents.Orchestration` | Workflow state machine, critique loop, human gates, report renderer |
 | `RTAgents.Cli` | Demo runner |
+| `RTAgents.Server` | API for the UIs: jobs (SQLite), roles/permissions from AD groups, role dashboards, approval chain, live updates (SignalR) |
 | `tests/RTAgents.Tests` | Unit + end-to-end tests (offline) |
 | `protocols/` | Protocol JSON files (TG-263 names; `PTV` = prescription target) |
+
+## Server (API for the dashboards)
+
+`RTAgents.Server` is the single backend for the planned Avalonia desktop and Blazor web dashboards
+(decision record: [docs/ARCHITECTURE.md §12a](docs/ARCHITECTURE.md)).
+
+```bash
+dotnet run --project src/RTAgents.Server --launch-profile http
+```
+
+- **Sign-in:** Windows (Negotiate) for domain users. In Development, sign in with headers `X-RTAgents-User` and
+  `X-RTAgents-Groups` (comma-separated AD groups); refused outside the Development environment.
+- **Roles** (`RTAgents:Access` in `appsettings.json`): CT simulator, planner, plan checker, physician — each maps to AD
+  groups and has its own dashboard widgets and permissions. Every action is permission-checked on the server.
+- **Approval chain:** after spec review, a plan must be approved by each role in `ApprovalChain`
+  (default Planner → PlanChecker → Physician); any step can send it back with a comment, which starts another
+  optimization round. Four-eyes rule: one person cannot approve two steps. "Approved" never means approved for treatment.
+- **Endpoints:** `GET /api/me` (roles, permissions, dashboard), `GET/POST /api/jobs`, `GET /api/jobs/{id}`
+  (status, pending review, review history), `/events`, `/report`, `/context`, `/audit`, `POST /api/jobs/{id}/review`
+  `{approve, comment}`, `POST /api/jobs/{id}/cancel`; live updates on SignalR hub `/hubs/jobs` (`jobEvent`).
+- **Storage:** `data/jobs.db` (jobs, events, every review decision with user and time) and `data/runs/<job>/`.
+- **For now:** simulator jobs (offline or LLM agents). Eclipse jobs need patient selection in the UI — use the CLI
+  for Eclipse until then. Jobs running when the server stops are marked Interrupted (no resume yet).
 
 ## Planning in Eclipse (ESAPI)
 
@@ -93,6 +117,12 @@ dotnet run --project src/RTAgents.Cli -- --tps esapi --job job.json --max-opt 4 
   structures are fetched in one call and cached until the plan changes. Keep `--max-opt` small.
 - **Restore** re-applies the best iteration's objectives and re-optimizes (Eclipse is not bit-reproducible); the
   restored plan is re-evaluated and that is what the report shows.
+- **Institutional reports:** every draft is also run through the tools listed under `reports` in
+  `tps-settings.json` (e.g. **PCT** and **DVHSummary**) via the AIService job queue (`/api/trigger/async` →
+  `/api/status/{jobId}`). Outputs are saved to `runs/<job>/reports/`, linked in `report.md` under
+  "Institutional reports — review required", and printed at the `--interactive` review step. Their content is never
+  sent to a model (agents only see each report's name and status). A failed, lost or timed-out job is shown as such —
+  never as passed.
 - **Formats to confirm on Develop** (see `MaiteFormats.cs`; the probe saves raw responses): `get-dvh-curves`
   arguments/output, the volume/priority field names in `set-objectives`, and `mu-summary` output.
 
@@ -137,7 +167,8 @@ To add another provider, implement `IAgentRunner` (see `src/RTAgents.Llm/Provide
 
 ## Status
 
-Implemented: everything above, running end to end on the simulator.
+Implemented: everything above, running end to end on the simulator. Server API foundation done; desktop and web
+dashboards not started.
 Eclipse: adapter to the AIService bridge implemented and tested against a simulator-backed fake bridge; not yet run
 against a real Eclipse system. Not yet: knowledge-based DVH prediction,
 similar-plan retrieval, web review UI, retrospective benchmark harness. The LLM runners are tested end to end against

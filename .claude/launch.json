@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rtagents-server",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/RTAgents.Server", "--launch-profile", "http"],
+      "port": 5238
+    }
+  ]
+}
