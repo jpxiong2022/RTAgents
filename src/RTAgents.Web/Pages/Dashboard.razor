@@ -3,6 +3,7 @@
 @inject SessionViewModel Session
 @inject JobListViewModel List
 @inject JobDetailViewModel Detail
+@inject PlanChatViewModel Chat
 @inject NavigationManager Nav
 
 <PageTitle>RTAgents</PageTitle>
@@ -40,6 +41,7 @@
                     case "AgentActivity": <AgentActivityWidget /> break;
                     case "SpecReview": <SpecReviewWidget /> break;
                     case "PlanReview": <PlanReviewWidget /> break;
+                    case "PlanChat": <PlanChatWidget /> break;
                     case "ApprovalChain": <ApprovalChainWidget /> break;
                     case "IterationHistory": <IterationHistoryWidget /> break;
                     case "InstitutionalReports": <InstitutionalReportsWidget /> break;
@@ -62,13 +64,14 @@
     [Parameter] public string? JobId { get; set; }
 
     private static readonly HashSet<string> JobWidgets =
-        ["AgentActivity", "SpecReview", "PlanReview", "ApprovalChain", "IterationHistory", "InstitutionalReports", "AuditTrail"];
+        ["AgentActivity", "SpecReview", "PlanReview", "PlanChat", "ApprovalChain", "IterationHistory", "InstitutionalReports", "AuditTrail"];
 
     protected override void OnInitialized() => Observe(Session, Detail);
 
     protected override async Task OnParametersSetAsync()
     {
         if (JobId is not null && JobId != Detail.JobId) await Detail.LoadAsync(JobId);
+        if (JobId is not null && JobId != Chat.JobId) await Chat.LoadAsync(JobId);
     }
 
     private void Select(string id) => Nav.NavigateTo($"jobs/{id}");

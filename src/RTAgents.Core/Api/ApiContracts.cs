@@ -43,3 +43,12 @@ public sealed record JobEventMessage(long Id, string JobId, string Kind, string 
 public sealed record DvhExport(int? IterationIndex, IReadOnlyList<DvhSeries> Curves);
 
 public sealed record DvhSeries(string StructureId, IReadOnlyList<double[]> Points);
+
+// ---- Plan chat ("Ask about this plan") --------------------------------------------------------------------------
+
+/// <summary>One message in a job's plan conversation. Role: "user" (a reviewer) or "assistant" (the read-only plan assistant).</summary>
+public sealed record ChatMessage(
+    long Id, string JobId, string Role, string Author, string Text,
+    IReadOnlyList<int> ReferencedIterations, string? SuggestedChangeRequest, DateTimeOffset Utc);
+
+public sealed record AskRequest(string Message);

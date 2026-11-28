@@ -109,7 +109,7 @@
                     <TextBlock Classes="h2" Text="Review" />
                     <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Detail.ReviewHint}" />
                     <StackPanel Spacing="8" IsVisible="{Binding Detail.CanReview}">
-                      <TextBox AcceptsReturn="True" Height="60" TextWrapping="Wrap" Text="{Binding ReviewComment}"
+                      <TextBox AcceptsReturn="True" Height="60" TextWrapping="Wrap" Text="{Binding Detail.DraftComment}"
                                PlaceholderText="Comment — required to request changes, e.g. 'spare rectum more'" />
                       <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Classes="primary" Content="Approve" Command="{Binding ApproveCommand}" />
@@ -170,6 +170,58 @@
                 </Border>
               </StackPanel>
             </ScrollViewer>
+          </TabItem>
+
+          <!-- Ask about this plan: read-only plan assistant (same view-model as the web panel) -->
+          <TabItem Header="Ask about plan">
+            <DockPanel Margin="0,8,0,0">
+              <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+                <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Chat.Error}" />
+                <DockPanel IsVisible="{Binding Chat.CanAsk}">
+                  <Button DockPanel.Dock="Right" Classes="primary" Content="Ask" Margin="8,0,0,0" Command="{Binding AskCommand}" IsEnabled="{Binding Chat.CanSend}" />
+                  <TextBox AcceptsReturn="True" Height="56" TextWrapping="Wrap" Text="{Binding Chat.Draft}"
+                           PlaceholderText="Ask why the agents did something, compare iterations, check margins… (no patient identifiers)" />
+                </DockPanel>
+                <TextBlock Classes="muted small" Text="The assistant reads this job's recorded data and cannot change the plan. To change it, use Request changes." />
+              </StackPanel>
+              <ScrollViewer>
+                <StackPanel Spacing="10">
+                  <TextBlock Classes="muted" Text="Select a job to see its conversation." IsVisible="{Binding Chat.JobId, Converter={x:Static ObjectConverters.IsNull}}" />
+                  <ItemsControl ItemsSource="{x:Static client:PlanChatViewModel.ExampleQuestions}" IsVisible="{Binding Chat.CanAsk}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Margin="0,0,6,6" Content="{Binding}" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseExampleCommand}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ItemsControl ItemsSource="{Binding Chat.Messages}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="api:ChatMessage">
+                        <Border Classes="card" Margin="0,0,0,8">
+                          <StackPanel Spacing="4">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock FontWeight="SemiBold" Text="{Binding Author}" />
+                              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Utc, StringFormat='{}{0:HH:mm}'}" />
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Text}" />
+                            <Border Background="{DynamicResource Highlight}" BorderBrush="{DynamicResource Warn}" BorderThickness="3,0,0,0" Padding="8"
+                                    IsVisible="{Binding SuggestedChangeRequest, Converter={x:Static ObjectConverters.IsNotNull}}">
+                              <StackPanel Spacing="4">
+                                <TextBlock Classes="small" FontWeight="SemiBold" Text="Suggested change request (not sent — a reviewer decides)" />
+                                <TextBlock TextWrapping="Wrap" Text="{Binding SuggestedChangeRequest}" />
+                                <Button Content="Use as change-request comment" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseSuggestionCommand}" CommandParameter="{Binding}" />
+                              </StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted" Text="Plan assistant is looking into it…" IsVisible="{Binding Chat.Busy}" />
+                </StackPanel>
+              </ScrollViewer>
+            </DockPanel>
           </TabItem>
 
           <!-- Imaging: CT, dose and structures in three linked planes -->

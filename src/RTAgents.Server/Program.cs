@@ -34,6 +34,8 @@ builder.Services.AddSignalR().AddJsonProtocol(o => o.PayloadSerializerOptions.Co
 builder.Services.AddSingleton<AccessResolver>();
 builder.Services.AddSingleton(sp => new JobStore(Path.Combine(Path.GetFullPath(serverOptions.DataDirectory), "jobs.db")));
 builder.Services.AddSingleton<JobRunner>();
+builder.Services.AddSingleton<LlmTransport>(_ => new LlmTransport());
+builder.Services.AddSingleton<PlanChatService>();
 
 var app = builder.Build();
 
@@ -125,6 +127,16 @@ jobs.MapPost("/{id}/review", (string id, ReviewRequest body, HttpContext http, J
         _ => Results.BadRequest(new { error = message }),
     };
 });
+
+// "Ask about this plan": read-only assistant. Reading the conversation needs job.view; asking needs plan.ask.
+jobs.MapGet("/{id}/chat", (string id, JobStore store) => store.Get(id) is null ? Results.NotFound() : Results.Ok(store.Chat(id)))
+    .RequirePermission(Permissions.JobView);
+
+jobs.MapPost("/{id}/chat", async (string id, AskRequest body, HttpContext http, PlanChatService chat, CancellationToken ct) =>
+{
+    try { return Results.Ok(await chat.AskAsync(id, http.Access(), body.Message ?? "", ct)); }
+    catch (PlanChatException ex) { return Results.Json(new { error = ex.Message }, statusCode: ex.StatusCode); }
+}).RequirePermission(Permissions.PlanAsk);
 
 jobs.MapPost("/{id}/cancel", (string id, HttpContext http, JobRunner runner) =>
     runner.Cancel(id, http.Access().Name) ? Results.Accepted() : Results.Conflict(new { error = "Job is not running." }))

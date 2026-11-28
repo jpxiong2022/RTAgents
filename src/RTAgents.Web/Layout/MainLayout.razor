@@ -3,6 +3,7 @@
 @inject SessionViewModel Session
 @inject LiveUpdates Live
 @inject JobDetailViewModel Detail
+@inject PlanChatViewModel Chat
 
 <div class="app">
     <header class="topbar">
@@ -53,6 +54,7 @@
         if (e.PropertyName == nameof(SessionViewModel.Me))
         {
             Detail.OnUserChanged();
+            Chat.OnUserChanged();
             await Live.EnsureConnectedAsync();
         }
         await InvokeAsync(StateHasChanged);

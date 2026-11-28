@@ -4,7 +4,7 @@ using RTAgents.Client;
 namespace RTAgents.Web.Services;
 
 /// <summary>Connects to the server's live-update hub for the signed-in user and forwards events to the view-models.</summary>
-public sealed class LiveUpdates(Uri hubUrl, SessionViewModel session, JobListViewModel list, JobDetailViewModel detail) : IAsyncDisposable
+public sealed class LiveUpdates(Uri hubUrl, SessionViewModel session, JobListViewModel list, JobDetailViewModel detail, PlanChatViewModel chat) : IAsyncDisposable
 {
     private JobUpdatesClient? _client;
     private string? _connectedAs;
@@ -20,7 +20,7 @@ public sealed class LiveUpdates(Uri hubUrl, SessionViewModel session, JobListVie
         if (_client is not null) await _client.DisposeAsync();
 
         _client = new JobUpdatesClient(hubUrl, session.IsDevelopmentSignIn ? JobUpdatesClient.DevHeaders(session.DevIdentity) : null);
-        _client.Received += m => { list.Apply(m); detail.Apply(m); };
+        _client.Received += m => { list.Apply(m); detail.Apply(m); chat.Apply(m); };
         _client.StateChanged += _ => Changed?.Invoke();
         _connectedAs = who;
         try { await _client.StartAsync(); }

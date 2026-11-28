@@ -175,7 +175,7 @@ public class MainWindowTests
 
         vm.Imaging.LoadPhantom();
         var tabs = window.GetVisualDescendantsOfType<TabControl>().Single();
-        tabs.SelectedIndex = 1;
+        tabs.SelectedIndex = 2;   // Plan review, Ask about plan, Imaging
         await TestApp.Pump(200);
         TestApp.Capture(window, "desktop-imaging");
 
@@ -186,7 +186,8 @@ public class MainWindowTests
 
     private static async Task WaitFor(Func<Task<bool>> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
+        // Generous: the first run after a build starts the in-memory server and JIT-compiles everything cold.
+        var deadline = DateTime.UtcNow.AddSeconds(90);
         while (DateTime.UtcNow < deadline)
         {
             if (await condition()) return;

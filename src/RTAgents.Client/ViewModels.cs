@@ -147,6 +147,8 @@ public sealed partial class JobDetailViewModel(RTAgentsApi api, SessionViewModel
     [ObservableProperty] private string? _error;
     [ObservableProperty] private string? _actionMessage;
     [ObservableProperty] private bool _busy;
+    /// <summary>Comment box of the review controls (the plan chat can pre-fill it with a suggested change request).</summary>
+    [ObservableProperty] private string _draftComment = "";
     public ObservableCollection<JobEvent> Events { get; } = [];
 
     public JobRecord? Job => Detail?.Job;
@@ -275,6 +277,7 @@ public sealed partial class JobDetailViewModel(RTAgentsApi api, SessionViewModel
         {
             var r = await api.ReviewAsync(JobId, approve, comment);
             ActionMessage = r.Message;
+            if (r.Ok) DraftComment = "";
             await RefreshAsync(full: true);
         }
         finally { Busy = false; }
@@ -288,5 +291,77 @@ public sealed partial class JobDetailViewModel(RTAgentsApi api, SessionViewModel
         var round = plan.Max(r => r.Round);
         if (plan[^1] is { Approved: false }) return false;   // newest decision was a change request → new round
         return plan.Any(r => r.Round == round && r.Approved && r.User.Equals(session.Me.Name, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
+/// <summary>
+/// "Ask about this plan": the conversation with the read-only plan assistant for one job. Asking needs plan.ask; anyone who
+/// can view the job can read it. A suggested change request is only copied into the review comment box — a person
+/// still decides whether to submit it.
+/// </summary>
+public sealed partial class PlanChatViewModel(RTAgentsApi api, SessionViewModel session, JobDetailViewModel detail, IUiDispatcher? dispatcher = null) : ObservableObject
+{
+    private readonly IUiDispatcher _ui = dispatcher ?? InlineDispatcher.Instance;
+
+    public ObservableCollection<ChatMessage> Messages { get; } = [];
+    [ObservableProperty] private string? _jobId;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanSend))] private string _draft = "";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanSend))] private bool _busy;
+    [ObservableProperty] private string? _error;
+
+    public bool CanAsk => session.Has("plan.ask");
+    public bool CanSend => CanAsk && !Busy && !string.IsNullOrWhiteSpace(Draft) && JobId is not null;
+
+    public static IReadOnlyList<string> ExampleQuestions { get; } =
+    [
+        "Why is the rectum V60Gy so close to its limit?",
+        "What changed between the first and the selected iteration?",
+        "Which goals have the least margin, and what would it cost to improve them?",
+        "What did the critic and the automated checks say?",
+    ];
+
+    public async Task LoadAsync(string jobId)
+    {
+        JobId = jobId;
+        try
+        {
+            var msgs = await api.GetChatAsync(jobId);
+            _ui.Post(() => { Messages.Clear(); foreach (var m in msgs) Messages.Add(m); Error = null; });
+        }
+        catch (ApiException ex) { _ui.Post(() => Error = ex.Message); }
+    }
+
+    public async Task SendAsync()
+    {
+        if (!CanSend) return;
+        var question = Draft.Trim();
+        Busy = true;
+        Error = null;
+        try
+        {
+            var (answer, result) = await api.AskAsync(JobId!, question);
+            if (answer is null) { Error = result.Message; return; }
+            Draft = "";
+            await LoadAsync(JobId!);   // picks up the stored question and answer (and anything others asked meanwhile)
+        }
+        finally { Busy = false; }
+    }
+
+    public void UseSuggestion(ChatMessage m)
+    {
+        if (m.SuggestedChangeRequest is { } s) detail.DraftComment = s;
+    }
+
+    public void OnUserChanged()
+    {
+        Error = null;
+        OnPropertyChanged(nameof(CanAsk));
+        OnPropertyChanged(nameof(CanSend));
+    }
+
+    /// <summary>Live update: another viewer asked or the assistant answered.</summary>
+    public void Apply(JobEventMessage m)
+    {
+        if (m.Kind == "chat" && m.JobId == JobId && !Busy) _ = LoadAsync(m.JobId);
     }
 }

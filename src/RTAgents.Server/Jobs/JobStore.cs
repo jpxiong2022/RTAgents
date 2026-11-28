@@ -27,6 +27,10 @@ public sealed class JobStore
             CREATE TABLE IF NOT EXISTS events(
               id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, utc TEXT NOT NULL, kind TEXT NOT NULL, actor TEXT NOT NULL, message TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS ix_events_job ON events(job_id, id);
+            CREATE TABLE IF NOT EXISTS chat(
+              id INTEGER PRIMARY KEY AUTOINCREMENT, job_id TEXT NOT NULL, role TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL,
+              iterations TEXT NOT NULL, suggestion TEXT NULL, utc TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS ix_chat_job ON chat(job_id, id);
             CREATE TABLE IF NOT EXISTS reviews(
               job_id TEXT NOT NULL, round INTEGER NOT NULL, kind TEXT NOT NULL, step INTEGER NOT NULL, role TEXT NULL,
               user TEXT NOT NULL, approved INTEGER NOT NULL, comment TEXT NULL, utc TEXT NOT NULL);
@@ -99,6 +103,27 @@ public sealed class JobStore
         while (r.Read())
             list.Add(new ReviewRecord(r.GetString(0), r.GetInt32(1), r.GetString(2), r.GetInt32(3), r.IsDBNull(4) ? null : r.GetString(4),
                 r.GetString(5), r.GetInt32(6) == 1, r.IsDBNull(7) ? null : r.GetString(7), DateTimeOffset.Parse(r.GetString(8))));
+        return list;
+    }
+
+    public ChatMessage AddChat(string jobId, string role, string author, string text, IReadOnlyList<int> iterations, string? suggestion)
+    {
+        var utc = DateTimeOffset.UtcNow;
+        using var c = Open();
+        using var cmd = Command(c, "INSERT INTO chat(job_id,role,author,text,iterations,suggestion,utc) VALUES($j,$r,$a,$t,$i,$s,$u); SELECT last_insert_rowid();",
+            ("$j", jobId), ("$r", role), ("$a", author), ("$t", text), ("$i", JsonSerializer.Serialize(iterations)), ("$s", suggestion), ("$u", utc.ToString("O")));
+        return new ChatMessage((long)cmd.ExecuteScalar()!, jobId, role, author, text, iterations, suggestion, utc);
+    }
+
+    public IReadOnlyList<ChatMessage> Chat(string jobId)
+    {
+        using var c = Open();
+        using var cmd = Command(c, "SELECT id,job_id,role,author,text,iterations,suggestion,utc FROM chat WHERE job_id=$j ORDER BY id", ("$j", jobId));
+        using var r = cmd.ExecuteReader();
+        var list = new List<ChatMessage>();
+        while (r.Read())
+            list.Add(new ChatMessage(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetString(4),
+                JsonSerializer.Deserialize<List<int>>(r.GetString(5)) ?? [], r.IsDBNull(6) ? null : r.GetString(6), DateTimeOffset.Parse(r.GetString(7))));
         return list;
     }
 

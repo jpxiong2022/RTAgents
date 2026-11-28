@@ -46,6 +46,14 @@ public static class AgentSchemas
          "required":["summary","tradeOffs","unresolvedGoalIds"],"additionalProperties":false}
         """;
 
+    public const string PlanAnswer = """
+        {"type":"object","properties":{
+          "answer":{"type":"string"},
+          "referencedIterations":{"type":"array","items":{"type":"integer"}},
+          "suggestedChangeRequest":{"type":["string","null"]}},
+         "required":["answer","referencedIterations","suggestedChangeRequest"],"additionalProperties":false}
+        """;
+
     public const string Critique = """
         {"type":"object","properties":{
           "verdict":{"type":"string","enum":["Accept","Revise"]},

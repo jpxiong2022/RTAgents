@@ -78,9 +78,8 @@ public sealed class JobRunner
         LlmSettings? llm = null;
         if (mode == "llm")
         {
-            llm = LlmSettings.Load(_options.LlmSettingsPath);
-            var errors = llm.Validate(AgentCatalog.AgentNames);
-            if (errors.Count > 0) return (null, "LLM configuration problems: " + string.Join("; ", errors));
+            (llm, var llmError) = LlmConfig.Load(_options.LlmSettingsPath, AgentCatalog.AgentNames);
+            if (llm is null) return (null, "LLM agents are not available: " + llmError);
         }
 
         var id = "job-" + Pseudonyms.New()[3..];

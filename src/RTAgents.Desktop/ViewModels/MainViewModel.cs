@@ -41,12 +41,14 @@ public sealed partial class MainViewModel : ObservableObject
         Session = new SessionViewModel(Api, _identity);
         Jobs = new JobListViewModel(Api, dispatcher);
         Detail = new JobDetailViewModel(Api, Session, dispatcher);
+        Chat = new PlanChatViewModel(Api, Session, Detail, dispatcher);
         Session.PropertyChanged += async (_, e) =>
         {
             if (e.PropertyName != nameof(SessionViewModel.Me)) return;
             OnPropertyChanged(nameof(UserLabel));
             OnPropertyChanged(nameof(CanStartJobs));
             Detail.OnUserChanged();
+            Chat.OnUserChanged();
             if (Session.Me is not null) { await Jobs.LoadAsync(); await ConnectLiveAsync(); }
         };
         _ = Session.InitializeAsync();
@@ -57,6 +59,7 @@ public sealed partial class MainViewModel : ObservableObject
     public SessionViewModel Session { get; }
     public JobListViewModel Jobs { get; }
     public JobDetailViewModel Detail { get; }
+    public PlanChatViewModel Chat { get; }
     public ImagingViewModel Imaging { get; } = new();
     public IReadOnlyList<DevUser> DevUsers => SessionViewModel.DevUsers;
 
@@ -65,13 +68,14 @@ public sealed partial class MainViewModel : ObservableObject
     public string UserLabel => Session.Me is { } me ? $"{me.Name} · {(me.Roles.Count == 0 ? "no RTAgents role" : string.Join(", ", me.Roles))}" : "";
 
     [ObservableProperty] private JobRecord? _selectedJob;
-    [ObservableProperty] private string _reviewComment = "";
     [ObservableProperty] private string _liveState = "Offline";
     [ObservableProperty] private string _newJobLabel = "";
 
     async partial void OnSelectedJobChanged(JobRecord? value)
     {
-        if (value is not null) await Detail.LoadAsync(value.Id);
+        if (value is null) return;
+        await Detail.LoadAsync(value.Id);
+        await Chat.LoadAsync(value.Id);
     }
 
     [RelayCommand] private Task SignInAs(DevUser user) => Session.SignInAsAsync(user);
@@ -88,26 +92,27 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Approve()
     {
-        await Detail.ApproveAsync(string.IsNullOrWhiteSpace(ReviewComment) ? null : ReviewComment);
-        ReviewComment = "";
+        await Detail.ApproveAsync(string.IsNullOrWhiteSpace(Detail.DraftComment) ? null : Detail.DraftComment);
     }
 
     [RelayCommand]
     private async Task RequestChanges()
     {
-        if (string.IsNullOrWhiteSpace(ReviewComment)) { Detail.ActionMessage = "A comment is required to request changes."; return; }
-        await Detail.RequestChangesAsync(ReviewComment);
-        ReviewComment = "";
+        if (string.IsNullOrWhiteSpace(Detail.DraftComment)) { Detail.ActionMessage = "A comment is required to request changes."; return; }
+        await Detail.RequestChangesAsync(Detail.DraftComment);
     }
 
     [RelayCommand] private Task CancelJob() => Detail.CancelAsync();
+    [RelayCommand] private Task Ask() => Chat.SendAsync();
+    [RelayCommand] private void UseExample(string question) => Chat.Draft = question;
+    [RelayCommand] private void UseSuggestion(ChatMessage message) => Chat.UseSuggestion(message);
 
     private async Task ConnectLiveAsync()
     {
         if (_live is not null) await _live.DisposeAsync();
         _live = new JobUpdatesClient(new Uri(new Uri(ServerUrl.TrimEnd('/') + "/"), "hubs/jobs"),
             Session.IsDevelopmentSignIn ? JobUpdatesClient.DevHeaders(_identity, _hubHandler) : o => o.UseDefaultCredentials = true);
-        _live.Received += m => { Jobs.Apply(m); Detail.Apply(m); };
+        _live.Received += m => { Jobs.Apply(m); Detail.Apply(m); Chat.Apply(m); };
         _live.StateChanged += s => Dispatcher.UIThread.Post(() => LiveState = s.ToString() == "Connected" ? "Live" : "Offline");
         try { await _live.StartAsync(); LiveState = "Live"; }
         catch { LiveState = "Offline"; }

@@ -6,6 +6,12 @@
       "runtimeExecutable": "dotnet",
       "runtimeArgs": ["run", "--project", "src/RTAgents.Server", "--launch-profile", "http"],
       "port": 5238
+    },
+    {
+      "name": "rtagents-server-alt",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/RTAgents.Server", "--no-launch-profile", "--", "--urls", "http://localhost:5239", "--environment", "Development", "--RTAgents:DataDirectory", "data-alt"],
+      "port": 5239
     }
   ]
 }

@@ -8,10 +8,10 @@
         @if (Vm.CanReview)
         {
             <textarea rows="2" placeholder="@(Kind == "spec" ? "Comment (optional when approving)" : "Comment — required to request changes, e.g. 'spare rectum more'")"
-                      @bind="_comment" @bind:event="oninput"></textarea>
+                      @bind="Vm.DraftComment" @bind:event="oninput"></textarea>
             <div class="actions">
                 <button class="btn primary" disabled="@Vm.Busy" @onclick="ApproveAsync">@(Kind == "spec" ? "Approve goals" : ApproveLabel(p))</button>
-                <button class="btn" disabled="@(Vm.Busy || string.IsNullOrWhiteSpace(_comment))" @onclick="RequestAsync">Request changes</button>
+                <button class="btn" disabled="@(Vm.Busy || string.IsNullOrWhiteSpace(Vm.DraftComment))" @onclick="RequestAsync">Request changes</button>
             </div>
         }
     </div>
@@ -19,13 +19,12 @@
 
 @code {
     [Parameter, EditorRequired] public string Kind { get; set; } = "plan";
-    private string? _comment;
 
     protected override void OnInitialized() => Observe(Vm);
 
     private static string ApproveLabel(PendingReview p) =>
         p.Step < p.TotalSteps ? "Approve — send to next reviewer" : "Approve — hand to physician sign-off in Eclipse";
 
-    private async Task ApproveAsync() { await Vm.ApproveAsync(_comment); _comment = null; }
-    private async Task RequestAsync() { await Vm.RequestChangesAsync(_comment!); _comment = null; }
+    private Task ApproveAsync() => Vm.ApproveAsync(string.IsNullOrWhiteSpace(Vm.DraftComment) ? null : Vm.DraftComment);
+    private Task RequestAsync() => Vm.RequestChangesAsync(Vm.DraftComment);
 }

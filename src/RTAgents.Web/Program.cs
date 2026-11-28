@@ -20,7 +20,9 @@ builder.Services.AddSingleton<RTAgentsApi>();
 builder.Services.AddSingleton<SessionViewModel>();
 builder.Services.AddSingleton<JobListViewModel>(sp => new JobListViewModel(sp.GetRequiredService<RTAgentsApi>()));
 builder.Services.AddSingleton<JobDetailViewModel>(sp => new JobDetailViewModel(sp.GetRequiredService<RTAgentsApi>(), sp.GetRequiredService<SessionViewModel>()));
+builder.Services.AddSingleton(sp => new PlanChatViewModel(sp.GetRequiredService<RTAgentsApi>(), sp.GetRequiredService<SessionViewModel>(),
+    sp.GetRequiredService<JobDetailViewModel>()));
 builder.Services.AddSingleton(sp => new LiveUpdates(new Uri(baseAddress, "hubs/jobs"), sp.GetRequiredService<SessionViewModel>(),
-    sp.GetRequiredService<JobListViewModel>(), sp.GetRequiredService<JobDetailViewModel>()));
+    sp.GetRequiredService<JobListViewModel>(), sp.GetRequiredService<JobDetailViewModel>(), sp.GetRequiredService<PlanChatViewModel>()));
 
 await builder.Build().RunAsync();

@@ -105,6 +105,21 @@ synthetic pelvis (not patient data).
 Rendering: slices are composed on the CPU (parallel) and drawn by Avalonia/Skia on the GPU; outlines are vector
 geometry. A GPU volume/3D renderer is the next imaging milestone.
 
+## Ask about this plan (chat)
+
+Every job has a read-only chat panel (web dashboard and desktop app, "Ask about plan"). Reviewers ask questions —
+"why is rectum V60Gy so close to the limit?", "what changed between iteration 0 and 1?" — and the **PlanAssistant**
+agent answers from the job's recorded data using read-only tools only (goals, iterations and objectives, DVH from
+`dvh.json`, critic verdicts, QA, review history, activity log). It cannot change the plan: if a change makes sense it
+proposes a *suggested change request*, which a reviewer may copy into "Request changes" — nothing is sent automatically.
+
+- Permissions: reading needs `job.view`; asking needs `plan.ask` (planner, plan checker, physician by default).
+- Questions containing an identifier (e.g. an MRN-like number) are refused before anything is stored or sent; every
+  model call also goes through the PHI guard.
+- Questions and answers are stored with the job, written to its audit log and pushed live to other viewers.
+- Needs an LLM provider in the server's `ai-settings.json` (model for agent `PlanAssistant`, default `defaultModel`);
+  without one, the panel says so.
+
 ## Planning in Eclipse (ESAPI)
 
 RTAgents talks to Eclipse through the existing **AIService Eclipse bridge** (`/api/v1/eclipse/*` on the Eclipse
@@ -162,7 +177,7 @@ Each agent can run on a different model. `ai-settings.json` defines named model 
 | `OpenAI` | `OpenAI` (official) | optional custom `endpoint` for OpenAI-compatible gateways |
 | `Google` | `OpenAI` against Gemini's OpenAI-compatible endpoint | not yet verified with strict schemas |
 
-- Default: `claude-opus-5-5` for every agent. Override per agent with `agentModels`, e.g. a Critic from another model
+- Default: `claude-opus-5-5` for every agent (including `PlanAssistant`, the plan chat). Override per agent with `agentModels`, e.g. a Critic from another model
   family for a less correlated second opinion.
 - `effort` is Anthropic effort, or OpenAI reasoning effort — set it only for reasoning models (not gpt-4o).
 - Models without function calling (e.g. o1-preview, o1-mini) cannot run these agents.

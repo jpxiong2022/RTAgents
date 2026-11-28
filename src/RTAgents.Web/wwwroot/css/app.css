@@ -162,3 +162,15 @@ pre.report { white-space: pre-wrap; background: var(--surface-2); padding: 10px;
 .loading-progress circle:last-child { stroke: var(--accent); stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%; transition: stroke-dasharray .05s ease-in-out; }
 .loading-progress-text { position: absolute; text-align: center; font-weight: bold; inset: calc(20vh + 3.25rem) 0 auto .2rem; }
 .loading-progress-text:after { content: var(--blazor-load-percentage-text, "Loading"); }
+
+/* Plan chat */
+.chat .messages { display: flex; flex-direction: column; gap: 10px; max-height: 460px; overflow-y: auto; margin: 8px 0; }
+.chat .msg { padding: 8px 10px; border-radius: 8px; max-width: 92%; }
+.chat .msg.user { align-self: flex-end; background: var(--accent); color: var(--accent-contrast); }
+.chat .msg.user .meta { color: inherit; opacity: .8; }
+.chat .msg.assistant { align-self: flex-start; background: var(--surface-2); border: 1px solid var(--border); }
+.chat .msg .meta { color: var(--text-muted); margin-bottom: 3px; }
+.chat .msg .text { white-space: pre-wrap; }
+.chat .suggestion { margin-top: 8px; padding: 8px; border-left: 3px solid var(--warn); background: var(--highlight); border-radius: 4px; display: flex; flex-direction: column; gap: 4px; }
+.chat .ask { display: flex; gap: 8px; align-items: flex-end; }
+.chat .examples { display: flex; flex-wrap: wrap; gap: 6px; }

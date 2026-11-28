@@ -15,8 +15,9 @@ public static class Permissions
     public const string PlanReview = "plan.review";      // may act on a plan-review step assigned to one of the user's roles
     public const string AuditView = "audit.view";
     public const string IdentityView = "identity.view";  // may see real patient identity (future: re-identification)
+    public const string PlanAsk = "plan.ask";            // may ask the read-only plan assistant questions
 
-    public static readonly string[] All = [JobView, JobStart, JobCancel, SpecApprove, PlanReview, AuditView, IdentityView];
+    public static readonly string[] All = [JobView, JobStart, JobCancel, SpecApprove, PlanReview, AuditView, IdentityView, PlanAsk];
 }
 
 /// <summary>Dashboard widgets the UIs know how to render. Roles list the ones they show, in order.</summary>
@@ -33,6 +34,7 @@ public static class Widgets
         ["InstitutionalReports"] = "PCT, DVH summary and other institutional reports",
         ["ApprovalChain"] = "Who has approved, who is next",
         ["AuditTrail"] = "Decisions and actions with user and time",
+        ["PlanChat"] = "Ask the plan assistant about this plan (read-only)",
     };
 }
 

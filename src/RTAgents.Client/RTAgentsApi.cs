@@ -44,6 +44,16 @@ public sealed class RTAgentsApi(HttpClient http)
         return await ResultAsync(resp, ct);
     }
 
+    public Task<List<ChatMessage>> GetChatAsync(string id, CancellationToken ct = default) => Get<List<ChatMessage>>($"api/jobs/{Esc(id)}/chat", ct);
+
+    /// <summary>Asks the read-only plan assistant. Returns its answer, or the reason it was refused (permission, identifier, no LLM).</summary>
+    public async Task<(ChatMessage? Answer, ApiResult Result)> AskAsync(string id, string message, CancellationToken ct = default)
+    {
+        using var resp = await http.PostAsJsonAsync($"api/jobs/{Esc(id)}/chat", new AskRequest(message), Json, ct);
+        if (!resp.IsSuccessStatusCode) return (null, await ResultAsync(resp, ct));
+        return (await resp.Content.ReadFromJsonAsync<ChatMessage>(Json, ct), new ApiResult(true, (int)resp.StatusCode, ""));
+    }
+
     public async Task<ApiResult> CancelAsync(string id, CancellationToken ct = default)
     {
         using var resp = await http.PostAsync($"api/jobs/{Esc(id)}/cancel", null, ct);
@@ -98,7 +108,9 @@ public sealed class RTAgentsApi(HttpClient http)
         {
             HttpStatusCode.Unauthorized => "Not signed in.",
             HttpStatusCode.Forbidden => "You don't have permission for this.",
-            _ => string.IsNullOrWhiteSpace(text) ? resp.ReasonPhrase ?? "" : text,
+            // Never show raw server error pages (stack traces) to users.
+            >= HttpStatusCode.InternalServerError => $"Server error ({(int)resp.StatusCode}). Please try again or contact support.",
+            _ => string.IsNullOrWhiteSpace(text) ? resp.ReasonPhrase ?? "" : (text.Length > 300 ? text[..300] + "…" : text),
         };
     }
 

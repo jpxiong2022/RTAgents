@@ -38,3 +38,9 @@ public sealed record Critique(
 
 /// <summary>Report agent output.</summary>
 public sealed record PlanReport(string Markdown);
+
+/// <summary>
+/// Plan assistant answer. It can only read recorded job data; a suggested change request is text a human may choose
+/// to submit through the normal review flow — it changes nothing by itself.
+/// </summary>
+public sealed record PlanAnswer(string Answer, IReadOnlyList<int> ReferencedIterations, string? SuggestedChangeRequest);

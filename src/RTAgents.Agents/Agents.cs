@@ -66,6 +66,17 @@ public static class AgentCatalog
     public static AgentDefinition Report(ModelProfile m) => Define("Report", m, AgentSchemas.PlanReport,
         ["get_optimization_history"]);
 
+    /// <summary>Name for model selection (agentModels in ai-settings.json). Not a workflow agent.</summary>
+    public const string PlanAssistantName = "PlanAssistant";
+
+    /// <summary>
+    /// "Ask about this plan": answers reviewers' questions from recorded job data. Read-only tools only — the chat can
+    /// never change the plan (see PlanAssistant.md).
+    /// </summary>
+    public static AgentDefinition PlanAssistant(ModelProfile m) => Define(PlanAssistantName, m, AgentSchemas.PlanAnswer,
+        ["get_case_summary", "get_objectives", "evaluate_goals", "get_dvh_metrics", "get_optimization_history",
+         "get_iteration_details", "compare_iterations", "get_review_history", "get_activity_log", "get_protocol"], maxTurns: 20);
+
     /// <summary>All seven LLM agents; <paramref name="modelFor"/> maps agent name → model profile.</summary>
     public static AgentSet CreateLlmAgentSet(IAgentRunner runner, Func<string, ModelProfile> modelFor) => new(
         new LlmAgent<CaseSummary>(Intake(modelFor("Intake")), runner),

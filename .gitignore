@@ -497,5 +497,5 @@ tps-settings.json
 /jobs/
 
 # Server data (jobs database, run folders)
-src/RTAgents.Server/data/
+src/RTAgents.Server/data*/
 /data/

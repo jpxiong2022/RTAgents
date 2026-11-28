@@ -1,0 +1,71 @@
+@inject PlanChatViewModel Chat
+@inject JobDetailViewModel Detail
+
+<div class="card chat">
+    <div class="card-head">
+        <h2>Ask about this plan</h2>
+        <span class="muted small">Read-only AI assistant · answers from this job's recorded data</span>
+    </div>
+
+    <div class="messages">
+        @if (Chat.Messages.Count == 0)
+        {
+            <p class="muted small">No questions yet.@(Chat.CanAsk ? " Try one:" : "")</p>
+            @if (Chat.CanAsk)
+            {
+                <div class="examples">
+                    @foreach (var q in PlanChatViewModel.ExampleQuestions)
+                    {
+                        <button class="btn ghost small" @onclick="() => Chat.Draft = q">@q</button>
+                    }
+                </div>
+            }
+        }
+        @foreach (var m in Chat.Messages)
+        {
+            <div class="msg @m.Role">
+                <div class="meta small">@(m.Role == "user" ? m.Author : "Plan assistant") · @m.Utc.ToLocalTime().ToString("HH:mm")
+                    @if (m.ReferencedIterations.Count > 0) { <span> · iteration @string.Join(", ", m.ReferencedIterations.Select(i => $"#{i}"))</span> }
+                </div>
+                <div class="text">@m.Text</div>
+                @if (m.SuggestedChangeRequest is { } s)
+                {
+                    <div class="suggestion">
+                        <div class="small"><strong>Suggested change request</strong> (not sent — a reviewer decides)</div>
+                        <div>@s</div>
+                        @if (Detail.CanReview && Detail.Pending?.Kind == "plan")
+                        {
+                            <button class="btn small" @onclick="() => Chat.UseSuggestion(m)">Use as change-request comment</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @if (Chat.Busy) { <div class="msg assistant muted small">Plan assistant is looking into it…</div> }
+    </div>
+
+    @if (Chat.Error is { } err) { <p class="error-text small">@err</p> }
+
+    @if (Chat.CanAsk)
+    {
+        <div class="ask">
+            <textarea rows="2" placeholder="Ask why the agents did something, compare iterations, check margins… (no patient identifiers)"
+                      @bind="Chat.Draft" @bind:event="oninput" @onkeydown="OnKey"></textarea>
+            <button class="btn primary" disabled="@(!Chat.CanSend)" @onclick="Chat.SendAsync">Ask</button>
+        </div>
+        <p class="muted small">The assistant cannot change the plan. To change it, use “Request changes”.</p>
+    }
+    else
+    {
+        <p class="muted small">You can read this conversation; asking questions needs the plan.ask permission.</p>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => Observe(Chat, Chat.Messages, Detail);
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && (e.CtrlKey || e.MetaKey)) await Chat.SendAsync();
+    }
+}

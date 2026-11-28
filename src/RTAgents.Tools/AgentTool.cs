@@ -113,5 +113,10 @@ public sealed class ToolRegistry
         new GetDvhMetricsTool(),
         new GetOptimizationHistoryTool(),
         new RevertToIterationTool(),
+        new GetIterationDetailsTool(),
+        new CompareIterationsTool(),
     ]);
+
+    /// <summary>This registry plus extra tools (e.g. per-request tools that hold data the server loaded).</summary>
+    public ToolRegistry With(params IAgentTool[] extra) => new(_tools.Values.Concat(extra));
 }
