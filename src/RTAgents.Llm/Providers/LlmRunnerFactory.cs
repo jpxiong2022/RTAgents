@@ -6,6 +6,7 @@ using Azure.Identity;
 using OpenAI;
 using OpenAI.Chat;
 using RTAgents.Core.Audit;
+using RTAgents.Core.Privacy;
 using RTAgents.Tools;
 
 namespace RTAgents.Llm.Providers;
@@ -25,24 +26,34 @@ public sealed class RoutingAgentRunner(Func<LlmProvider, IAgentRunner> runnerFac
 /// <summary>Builds provider SDK clients from <see cref="LlmSettings"/>.</summary>
 public static class LlmRunnerFactory
 {
-    public static IAgentRunner Create(LlmSettings settings, ToolRegistry registry, IAuditSink audit, HttpClient? httpClient = null) =>
-        new RoutingAgentRunner(provider => provider switch
+    /// <summary>
+    /// Every provider client sends through a <see cref="PhiGuardHandler"/>: requests containing a patient identifier
+    /// are blocked before they leave the machine. The guard is required so no caller can forget it.
+    /// <paramref name="handler"/> replaces the network transport (tests); the guard still runs on top of it.
+    /// </summary>
+    public static IAgentRunner Create(LlmSettings settings, ToolRegistry registry, IAuditSink audit,
+        PhiGuard phiGuard, string jobId, HttpMessageHandler? handler = null)
+    {
+        var http = new Lazy<HttpClient>(() => new HttpClient(
+            new PhiGuardHandler(phiGuard, audit, jobId, handler ?? new SocketsHttpHandler()), disposeHandler: true)
         {
-            LlmProvider.Anthropic => new ClaudeAgentRunner(CreateAnthropicClient(settings, httpClient), registry, audit),
-            _ => new OpenAiAgentRunner(CreateChatClientFactory(settings, provider, httpClient), registry, audit),
+            // The SDKs apply their own per-request timeouts; this is only an outer bound.
+            Timeout = TimeSpan.FromMinutes(15),
         });
+        return new RoutingAgentRunner(provider => provider switch
+        {
+            LlmProvider.Anthropic => new ClaudeAgentRunner(CreateAnthropicClient(settings, http.Value), registry, audit),
+            _ => new OpenAiAgentRunner(CreateChatClientFactory(settings, provider, http.Value), registry, audit),
+        });
+    }
 
-    private static AnthropicClient CreateAnthropicClient(LlmSettings settings, HttpClient? httpClient)
+    private static AnthropicClient CreateAnthropicClient(LlmSettings settings, HttpClient http)
     {
         var key = Credentials.AnthropicKey(settings);
         // Empty key: let the SDK pick up ANTHROPIC_AUTH_TOKEN itself.
-        return (string.IsNullOrWhiteSpace(key), httpClient) switch
-        {
-            (true, null) => new AnthropicClient(),
-            (true, { } http) => new AnthropicClient { HttpClient = http },
-            (false, null) => new AnthropicClient { ApiKey = key },
-            (false, { } http) => new AnthropicClient { ApiKey = key, HttpClient = http },
-        };
+        return string.IsNullOrWhiteSpace(key)
+            ? new AnthropicClient { HttpClient = http }
+            : new AnthropicClient { ApiKey = key, HttpClient = http };
     }
 
     /// <summary>
@@ -52,10 +63,10 @@ public static class LlmRunnerFactory
     ///  - OpenAI: api.openai.com (or a custom OpenAI-compatible endpoint).
     ///  - Google: Gemini's OpenAI-compatible endpoint.
     /// </summary>
-    public static Func<ModelProfile, ChatClient> CreateChatClientFactory(LlmSettings settings, LlmProvider provider, HttpClient? httpClient = null)
+    public static Func<ModelProfile, ChatClient> CreateChatClientFactory(LlmSettings settings, LlmProvider provider, HttpClient httpClient)
     {
         var cache = new ConcurrentDictionary<string, ChatClient>();
-        var transport = httpClient is null ? null : new HttpClientPipelineTransport(httpClient);
+        var transport = new HttpClientPipelineTransport(httpClient);
 
         return profile => cache.GetOrAdd(profile.Model, model =>
         {

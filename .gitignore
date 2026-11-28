@@ -486,3 +486,7 @@ runs/
 
 # Local LLM credentials
 ai-settings.json
+
+# Patient identity vault (encrypted, but never commit or sync it)
+*.vault
+identity-vault*

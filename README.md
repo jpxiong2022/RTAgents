@@ -71,8 +71,26 @@ Each agent can run on a different model. `ai-settings.json` defines named model 
 - `effort` is Anthropic effort, or OpenAI reasoning effort — set it only for reasoning models (not gpt-4o).
 - Models without function calling (e.g. o1-preview, o1-mini) cannot run these agents.
 - The CLI validates profiles and credentials before starting and prints which model each agent uses.
-- Only de-identified data is sent: the job id is random; no names/MRN/dates are placed in `CaseInfo`.
-  Confirm your institution's approved access route (BAA / data retention) before using real patient data.
+- Patient privacy: see below.
+
+## Patient privacy (PHI)
+
+Patient identifiers must never reach an external model. Three layers (`src/RTAgents.Core/Privacy/`):
+
+1. **Pseudonyms** — `IIdentityVault` maps each real patient (MRN, name, DOB) to a random pseudonym such as
+   `RT-7F3K9QW2MD`, plus a per-patient date shift. `EncryptedFileIdentityVault` stores the mapping in one
+   AES-256-GCM file; keep its 32-byte key apart from the file (Windows DPAPI / Credential Manager on the Eclipse
+   workstation, or `RTAGENTS_VAULT_KEY`). Re-identify only locally (review UI, Eclipse write-back).
+2. **Allow-listed data** — agents only see `CaseInfo`, TG-263 structure names, prescription, DVH metrics and beam
+   geometry. The (future) ESAPI gateway is the only component that sees the real patient.
+3. **Outbound guard** — every HTTP request to every provider passes through `PhiGuardHandler`, which scans the
+   exact request body and **blocks** it (audit event `phi.blocked`, kind only — never the value) if it finds:
+   the current patient's MRN, name or DOB (`PhiGuard.Generic().ForPatient(identity)`), or any MRN-like 7–10 digit
+   number (`PhiGuard.Generic()`), e.g. an MRN typed into a structure ID. `LlmRunnerFactory.Create` requires a guard.
+
+The guard is a safety net, not the de-identification step. Pseudonymized data is still PHI while your institution
+holds the key: use a provider covered by your institution's agreement (BAA / no retention) and get privacy-office
+approval before using real patient data.
 
 To add another provider, implement `IAgentRunner` (see `src/RTAgents.Llm/Providers/`) and add a case to `LlmRunnerFactory`.
 

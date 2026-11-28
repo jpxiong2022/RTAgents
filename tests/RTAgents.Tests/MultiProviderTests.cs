@@ -4,6 +4,7 @@ using System.Text.Json;
 using RTAgents.Agents;
 using RTAgents.Core.Audit;
 using RTAgents.Core.Contracts;
+using RTAgents.Core.Privacy;
 using RTAgents.Llm;
 using RTAgents.Llm.Providers;
 using RTAgents.Tools;
@@ -113,7 +114,7 @@ public class ProviderRunnerTests
         var http = new FakeHttpHandler(toolCallResponse, finalResponse);
         var settings = LlmSettings.Parse("""{ "providers": { "azureOpenAI": { "endpoint": "https://unit-test.openai.azure.com", "apiKey": "test-key" } } }""");
         var (ctx, registry) = ToolTests.Setup();
-        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, new HttpClient(http));
+        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, PhiGuard.Generic(), "job-test", http);
 
         var result = await runner.RunAsync(CriticOn(new ModelProfile(LlmProvider.AzureOpenAI, "my-gpt4o")), "Review.", ctx);
 
@@ -146,7 +147,7 @@ public class ProviderRunnerTests
         var http = new FakeHttpHandler(finalResponse);
         var settings = LlmSettings.Parse("""{ "providers": { "openAI": { "apiKey": "test-key" } } }""");
         var (ctx, registry) = ToolTests.Setup();
-        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, new HttpClient(http));
+        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, PhiGuard.Generic(), "job-test", http);
 
         await runner.RunAsync(CriticOn(new ModelProfile(LlmProvider.OpenAI, "o3", "medium")), "Review.", ctx);
 
@@ -164,7 +165,7 @@ public class ProviderRunnerTests
             """;
         var settings = LlmSettings.Parse("""{ "providers": { "azureOpenAI": { "endpoint": "https://x.openai.azure.com", "apiKey": "k" } } }""");
         var (ctx, registry) = ToolTests.Setup();
-        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, new HttpClient(new FakeHttpHandler(filtered)));
+        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, PhiGuard.Generic(), "job-test", new FakeHttpHandler(filtered));
 
         var ex = await Assert.ThrowsAsync<AgentException>(() =>
             runner.RunAsync(CriticOn(new ModelProfile(LlmProvider.AzureOpenAI, "gpt-4o")), "Review.", ctx));
@@ -189,7 +190,7 @@ public class ProviderRunnerTests
         var http = new FakeHttpHandler(toolUse, final);
         var settings = LlmSettings.Parse("""{ "providers": { "anthropic": { "apiKey": "test-key" } } }""");
         var (ctx, registry) = ToolTests.Setup();
-        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, new HttpClient(http));
+        var runner = LlmRunnerFactory.Create(settings, registry, NullAuditSink.Instance, PhiGuard.Generic(), "job-test", http);
 
         var result = await runner.RunAsync(CriticOn(new ModelProfile(LlmProvider.Anthropic, "claude-opus-5-5", "high")), "Review.", ctx);
 

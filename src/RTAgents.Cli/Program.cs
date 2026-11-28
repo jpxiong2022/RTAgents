@@ -1,6 +1,7 @@
 ﻿using RTAgents.Agents;
 using RTAgents.Agents.Heuristic;
 using RTAgents.Core.Audit;
+using RTAgents.Core.Privacy;
 using RTAgents.Core.Protocols;
 using RTAgents.Llm;
 using RTAgents.Llm.Providers;
@@ -37,8 +38,10 @@ if (opts.Mode == "llm")
     foreach (var a in AgentCatalog.AgentNames) Console.WriteLine($"  {a,-14} {llm.ResolveForAgent(a).Describe()}");
 }
 
-var jobId = $"job-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString()[..6]}";
-var outDir = Path.Combine(opts.OutRoot, jobId);
+// The job id is sent to the model, so it is random and has no long digit runs (which the PHI guard would
+// treat as an MRN). The local folder name carries the timestamp instead.
+var jobId = "job-" + Pseudonyms.New()[3..];
+var outDir = Path.Combine(opts.OutRoot, $"{DateTime.Now:yyyyMMdd-HHmmss}_{jobId}");
 Directory.CreateDirectory(outDir);
 
 var protocols = ProtocolLibrary.LoadFromDirectory(Path.Combine(AppContext.BaseDirectory, "protocols"));
@@ -47,7 +50,9 @@ IAuditSink audit = new JsonlAuditSink(Path.Combine(outDir, "audit.jsonl"));
 
 AgentSet agents = llm is null
     ? HeuristicAgentSet.Create(registry)
-    : AgentCatalog.CreateLlmAgentSet(LlmRunnerFactory.Create(llm, registry, audit), llm.ResolveForAgent);
+    // Generic PHI rules only: the simulator case has no real patient. With the ESAPI gateway, use
+    // PhiGuard.Generic().ForPatient(identity) with the identity from the vault.
+    : AgentCatalog.CreateLlmAgentSet(LlmRunnerFactory.Create(llm, registry, audit, PhiGuard.Generic(), jobId), llm.ResolveForAgent);
 
 IHumanReviewGate gate = opts.Interactive ? new ConsoleReviewGate(Console.In, Console.Out) : new AutoApproveGate();
 var workflow = new PlanningWorkflow(agents, protocols, new QaEngine(), gate, audit,
