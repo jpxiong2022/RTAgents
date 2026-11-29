@@ -188,7 +188,7 @@ public sealed class PlanningWorkflow(
             }
         }
         Directory.CreateDirectory(options.OutputDirectory);
-        await File.WriteAllTextAsync(Path.Combine(options.OutputDirectory, "dvh.json"),
+        await AtomicFile.WriteAllTextAsync(Path.Combine(options.OutputDirectory, "dvh.json"),
             RtJson.Serialize(new Core.Api.DvhExport(ctx.SelectedIteration?.Index, series)), ct);
     }
 
@@ -219,7 +219,7 @@ public sealed class PlanningWorkflow(
     {
         if (options.OutputDirectory is null) return;
         Directory.CreateDirectory(options.OutputDirectory);
-        await File.WriteAllTextAsync(Path.Combine(options.OutputDirectory, "report.md"), report, ct);
+        await AtomicFile.WriteAllTextAsync(Path.Combine(options.OutputDirectory, "report.md"), report, ct);
         await CheckpointAsync(ctx, ct);
     }
 

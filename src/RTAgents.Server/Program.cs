@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Negotiate;
 using Microsoft.AspNetCore.Authorization;
+using RTAgents.Core;
 using RTAgents.Core.Api;
 using RTAgents.Server.Jobs;
 using RTAgents.Server.Security;
@@ -82,35 +83,23 @@ jobs.MapGet("/{id}", (string id, JobStore store, AccessResolver access) => store
 jobs.MapGet("/{id}/events", (string id, long? after, JobStore store) =>
     Results.Ok(store.Events(id, after ?? 0))).RequirePermission(Permissions.JobView);
 
-jobs.MapGet("/{id}/report", (string id, JobStore store) =>
-{
-    var j = store.Get(id);
-    var path = j is null ? null : Path.Combine(j.RunDirectory, "report.md");
-    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "text/markdown") : Results.NotFound();
-}).RequirePermission(Permissions.JobView);
+jobs.MapGet("/{id}/report", (string id, JobStore store, CancellationToken ct) => RunFile(store, id, "report.md", "text/markdown", ct))
+    .RequirePermission(Permissions.JobView);
 
-jobs.MapGet("/{id}/context", (string id, JobStore store) =>
-{
-    var j = store.Get(id);
-    var path = j is null ? null : Path.Combine(j.RunDirectory, "context.json");
-    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "application/json") : Results.NotFound();
-}).RequirePermission(Permissions.JobView);
+jobs.MapGet("/{id}/context", (string id, JobStore store, CancellationToken ct) => RunFile(store, id, "context.json", "application/json", ct))
+    .RequirePermission(Permissions.JobView);
 
-jobs.MapGet("/{id}/dvh", (string id, JobStore store) => RunFile(store, id, "dvh.json", "application/json"))
+jobs.MapGet("/{id}/dvh", (string id, JobStore store, CancellationToken ct) => RunFile(store, id, "dvh.json", "application/json", ct))
     .RequirePermission(Permissions.JobView);
 
 // Institutional report files (PCT, DVHSummary). Name must be a plain file name inside the job's reports folder.
-jobs.MapGet("/{id}/reports/{file}", (string id, string file, JobStore store) =>
-    file != Path.GetFileName(file) || file.StartsWith('.') ? Results.BadRequest() : RunFile(store, id, Path.Combine("reports", file),
-        Path.GetExtension(file) == ".json" ? "application/json" : "text/plain"))
+jobs.MapGet("/{id}/reports/{file}", (string id, string file, JobStore store, CancellationToken ct) =>
+    file != Path.GetFileName(file) || file.StartsWith('.') ? Task.FromResult(Results.BadRequest()) : RunFile(store, id, Path.Combine("reports", file),
+        Path.GetExtension(file) == ".json" ? "application/json" : "text/plain", ct))
     .RequirePermission(Permissions.JobView);
 
-jobs.MapGet("/{id}/audit", (string id, JobStore store) =>
-{
-    var j = store.Get(id);
-    var path = j is null ? null : Path.Combine(j.RunDirectory, "audit.jsonl");
-    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), "application/x-ndjson") : Results.NotFound();
-}).RequirePermission(Permissions.AuditView);
+jobs.MapGet("/{id}/audit", (string id, JobStore store, CancellationToken ct) => RunFile(store, id, "audit.jsonl", "application/x-ndjson", ct))
+    .RequirePermission(Permissions.AuditView);
 
 // Review decision for whatever the job is waiting on (spec, or the current plan-review step). Role and
 // four-eyes checks happen in the gate; the generic permission check is per step.
@@ -145,11 +134,15 @@ jobs.MapPost("/{id}/cancel", (string id, HttpContext http, JobRunner runner) =>
 app.MapHub<JobsHub>("/hubs/jobs");
 app.MapFallbackToFile("index.html").AllowAnonymous();
 
-static IResult RunFile(JobStore store, string id, string relative, string contentType)
+// Run-folder files are rewritten by the workflow while UIs poll them: read share-friendly, retry briefly, and answer 503
+// (try again) rather than 500 if the file is still busy.
+static async Task<IResult> RunFile(JobStore store, string id, string relative, string contentType, CancellationToken ct)
 {
     var j = store.Get(id);
     var path = j is null ? null : Path.Combine(j.RunDirectory, relative);
-    return path is not null && File.Exists(path) ? Results.Text(File.ReadAllText(path), contentType) : Results.NotFound();
+    if (path is null || !File.Exists(path)) return Results.NotFound();
+    try { return Results.Text(await AtomicFile.ReadAllTextAsync(path, ct), contentType); }
+    catch (IOException) { return Results.Json(new { error = "The job is updating this file; try again in a moment." }, statusCode: StatusCodes.Status503ServiceUnavailable); }
 }
 
 app.Run();

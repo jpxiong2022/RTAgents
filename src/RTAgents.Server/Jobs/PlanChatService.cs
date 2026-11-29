@@ -128,7 +128,7 @@ public sealed class PlanChatService(
         for (int attempt = 0; ; attempt++)
         {
             if (!File.Exists(path)) return null;
-            try { return RtJson.Deserialize<T>(await File.ReadAllTextAsync(path, ct)); }
+            try { return RtJson.Deserialize<T>(await AtomicFile.ReadAllTextAsync(path, ct)); }
             catch (Exception) when (attempt < 3) { await Task.Delay(100, ct); }
         }
     }

@@ -123,7 +123,7 @@ public class PlanChatTests : IClassFixture<ChatServerFactory>
         var sam = _f.As("sam", "RT-Therapists-Sim");
         var chat = await sam.GetFromJsonAsync<List<ChatMessage>>($"/api/jobs/{id}/chat", Core.RtJson.Compact);
         Assert.Equal(["user", "assistant"], chat!.Select(m => m.Role));
-        Assert.Equal("bob", chat[0].Author);
+        Assert.Equal("bob", chat![0].Author);
         var audit = await bob.GetStringAsync($"/api/jobs/{id}/audit");
         Assert.Contains("chat.question", audit);
         Assert.Contains("chat.answer", audit);

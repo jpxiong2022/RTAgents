@@ -82,17 +82,13 @@ public sealed class PlanningContext
         Phase = next;
     }
 
-    public async Task SaveAsync(string path, CancellationToken ct = default)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        await using var fs = File.Create(path);
-        await JsonSerializer.SerializeAsync(fs, this, RtJson.Indented, ct);
-    }
+    /// <summary>Checkpoint. Atomic: dashboards read this file while the workflow rewrites it.</summary>
+    public Task SaveAsync(string path, CancellationToken ct = default) =>
+        AtomicFile.WriteAllTextAsync(path, JsonSerializer.Serialize(this, RtJson.Indented), ct);
 
     public static async Task<PlanningContext> LoadAsync(string path, CancellationToken ct = default)
     {
-        await using var fs = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync<PlanningContext>(fs, RtJson.Indented, ct)
+        return JsonSerializer.Deserialize<PlanningContext>(await AtomicFile.ReadAllTextAsync(path, ct), RtJson.Indented)
                ?? throw new InvalidDataException($"Empty checkpoint: {path}");
     }
 }
