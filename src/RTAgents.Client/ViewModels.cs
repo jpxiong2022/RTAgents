@@ -89,13 +89,27 @@ public sealed partial class JobListViewModel(RTAgentsApi api, IUiDispatcher? dis
     [ObservableProperty] private string? _error;
     [ObservableProperty] private bool _busy;
 
+    // Jobs started here, numbered, so a list request that was already in flight cannot drop them (see LoadAsync).
+    private readonly List<(long Seq, JobRecord Job)> _startedHere = [];
+    private long _startSeq;
+
     [RelayCommand]
     public async Task LoadAsync()
     {
+        var since = Interlocked.Read(ref _startSeq);
         try
         {
             var jobs = await api.GetJobsAsync();
-            _ui.Post(() => { Jobs.Clear(); foreach (var j in jobs) Jobs.Add(j); Error = null; });
+            _ui.Post(() =>
+            {
+                Jobs.Clear();
+                foreach (var j in jobs) Jobs.Add(j);
+                // A job started after this request was sent may be missing from its (older) answer: keep it.
+                lock (_startedHere)
+                    foreach (var (_, job) in _startedHere.Where(s => s.Seq > since && jobs.All(j => j.Id != s.Job.Id)).OrderBy(s => s.Seq))
+                        Jobs.Insert(0, job);
+                Error = null;
+            });
         }
         catch (ApiException ex) { _ui.Post(() => Error = ex.Message); }
     }
@@ -106,7 +120,8 @@ public sealed partial class JobListViewModel(RTAgentsApi api, IUiDispatcher? dis
         try
         {
             var job = await api.StartJobAsync(request);
-            _ui.Post(() => Jobs.Insert(0, job));
+            lock (_startedHere) _startedHere.Add((Interlocked.Increment(ref _startSeq), job));
+            _ui.Post(() => { if (Jobs.All(j => j.Id != job.Id)) Jobs.Insert(0, job); });
             Error = null;
             return job;
         }

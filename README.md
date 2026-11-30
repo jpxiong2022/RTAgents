@@ -96,7 +96,10 @@ dotnet run --project src/RTAgents.Desktop
 ```
 
 Connects to `RTAGENTS_SERVER` (default `http://localhost:5238`; start the server first). Same sign-in, roles, job
-queue and plan review as the web dashboard (shared `RTAgents.Client` view-models), plus an **Imaging** tab: axial,
+queue and plan review as the web dashboard (shared `RTAgents.Client` view-models). Layout: **Recent plans** (top right,
+newest first; select one to open it), the workspace in the middle (**Report**: summary, clinical goals, DVH, plan
+checks, optimization history, approvals) and the **chat** pane (bottom right: agent activity as it happens, merged in
+time order with the plan-assistant conversation; activity can be hidden; Ctrl/Cmd+Enter sends). Plus an **Imaging** tab: axial,
 coronal and sagittal views of CT with dose colour wash, isodose lines (105/95/80/50/30 %) and structure outlines,
 linked by one crosshair. Wheel = slice, left click/drag = crosshair, right drag = window/level; HU, dose and structure
 under the crosshair are shown below the views. Until DICOM import is added, **Load synthetic phantom** shows a
@@ -107,7 +110,7 @@ geometry. A GPU volume/3D renderer is the next imaging milestone.
 
 ## Ask about this plan (chat)
 
-Every job has a read-only chat panel (web dashboard and desktop app, "Ask about plan"). Reviewers ask questions —
+Every job has a read-only chat panel (web dashboard "Ask about plan"; desktop chat pane). Reviewers ask questions —
 "why is rectum V60Gy so close to the limit?", "what changed between iteration 0 and 1?" — and the **PlanAssistant**
 agent answers from the job's recorded data using read-only tools only (goals, iterations and objectives, DVH from
 `dvh.json`, critic verdicts, QA, review history, activity log). It cannot change the plan: if a change makes sense it

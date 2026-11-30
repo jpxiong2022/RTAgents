@@ -21,4 +21,31 @@
     <Setter Property="Background" Value="{DynamicResource Accent}" />
     <Setter Property="Foreground" Value="{DynamicResource AccentContrast}" />
   </Style>
+  <!-- Summary tiles in the report -->
+  <Style Selector="Border.stat">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Padding" Value="12,8" />
+    <Setter Property="Margin" Value="0,0,10,10" />
+    <Setter Property="MinWidth" Value="120" />
+  </Style>
+  <Style Selector="TextBlock.statValue"><Setter Property="FontSize" Value="20" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+  <!-- Status pill in Recent plans -->
+  <Style Selector="Border.pill">
+    <Setter Property="CornerRadius" Value="9" />
+    <Setter Property="Padding" Value="7,1" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- Chat bubbles: reviewer questions neutral, assistant answers accented -->
+  <Style Selector="Border.bubble">
+    <Setter Property="Background" Value="{DynamicResource Surface2}" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="10,8" />
+  </Style>
+  <Style Selector="Border.bubble.answer">
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+  </Style>
+  <Style Selector="Button.chip"><Setter Property="FontSize" Value="12" /><Setter Property="Padding" Value="8,3" /></Style>
 </Styles>

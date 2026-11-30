@@ -4,6 +4,7 @@
         xmlns:client="using:RTAgents.Client"
         xmlns:api="using:RTAgents.Core.Api"
         xmlns:domain="using:RTAgents.Core.Domain"
+        xmlns:contracts="using:RTAgents.Core.Contracts"
         xmlns:ctl="using:RTAgents.Desktop.Controls"
         xmlns:img="using:RTAgents.Imaging"
         x:Class="RTAgents.Desktop.Views.MainWindow"
@@ -54,43 +55,21 @@
         </StackPanel>
       </Border>
 
-      <!-- Signed in: job queue | job tabs -->
-      <Grid ColumnDefinitions="340,*" Margin="14" IsVisible="{Binding Session.IsSignedIn}">
-        <Border Classes="card" Grid.Column="0" Margin="0,0,14,0">
-          <DockPanel>
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-              <Button DockPanel.Dock="Right" Content="↻" Command="{Binding RefreshCommand}" />
-              <TextBlock Classes="h2" Text="Planning jobs" VerticalAlignment="Center" />
-            </DockPanel>
-            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8" IsVisible="{Binding CanStartJobs}">
-              <DockPanel>
-                <Button DockPanel.Dock="Right" Classes="primary" Content="Start job" Command="{Binding StartJobCommand}" Margin="6,0,0,0" />
-                <TextBox PlaceholderText="Label (simulator prostate)" Text="{Binding NewJobLabel}" />
-              </DockPanel>
-              <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Jobs.Error}" />
-            </StackPanel>
-            <ListBox ItemsSource="{Binding Jobs.Jobs}" SelectedItem="{Binding SelectedJob}" Background="Transparent">
-              <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="api:JobRecord">
-                  <StackPanel Spacing="2">
-                    <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Classes="small" Text="{Binding Status}" />
-                      <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
-                    </DockPanel>
-                    <TextBlock Classes="muted small" Text="{Binding Phase}" />
-                  </StackPanel>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
-        </Border>
+      <!-- Signed in: workspace (middle) | recent plans (top right) over chat (bottom right). Splitters resize both. -->
+      <Grid ColumnDefinitions="*,8,400" Margin="14" IsVisible="{Binding Session.IsSignedIn}">
 
-        <TabControl Grid.Column="1">
-          <!-- Plan review: same view-model and rules as the web dashboard -->
-          <TabItem Header="Plan review">
+        <!-- Workspace: report of the selected plan, and imaging -->
+        <TabControl Grid.Column="0" x:Name="Workspace">
+          <TabItem Header="Report">
             <ScrollViewer>
               <StackPanel Spacing="14" Margin="0,8,0,0">
-                <TextBlock Classes="muted" Text="Select a job from the queue." IsVisible="{Binding Detail.Job, Converter={x:Static ObjectConverters.IsNull}}" />
+                <Border Classes="card" IsVisible="{Binding !HasSelection}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="No plan selected" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pick a plan from Recent plans (top right) to see its report here: clinical goals, DVH, plan checks and optimization history. The chat (bottom right) shows what the agents are doing and answers questions about the plan." />
+                  </StackPanel>
+                </Border>
+
                 <Border Classes="card" IsVisible="{Binding Detail.Job, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Spacing="4">
                     <TextBlock Classes="h1" Text="{Binding Detail.Job.Label}" />
@@ -101,10 +80,11 @@
                       <Button Content="Cancel job" Command="{Binding CancelJobCommand}" IsVisible="{Binding Detail.CanCancel}" />
                     </StackPanel>
                     <TextBlock Classes="warn" TextWrapping="Wrap" Text="{Binding Detail.ActionMessage}" />
+                    <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Detail.Job.FailureReason}" />
                   </StackPanel>
                 </Border>
 
-                <Border Classes="card" IsVisible="{Binding Detail.Pending, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Border Classes="card highlight" IsVisible="{Binding Detail.Pending, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Spacing="8">
                     <TextBlock Classes="h2" Text="Review" />
                     <TextBlock TextWrapping="Wrap" FontWeight="SemiBold" Text="{Binding Detail.ReviewHint}" />
@@ -119,34 +99,105 @@
                   </StackPanel>
                 </Border>
 
+                <!-- Plan summary: score, goals met, hard constraints, MU -->
+                <Border Classes="card" IsVisible="{Binding Detail.Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="h2" Text="Draft plan" />
+                    <WrapPanel>
+                      <Border Classes="stat"><StackPanel><TextBlock Classes="muted small" Text="Plan score" /><TextBlock Classes="statValue" Text="{Binding Detail.Selected.Score.Score, StringFormat='{}{0:F1}'}" /></StackPanel></Border>
+                      <Border Classes="stat"><StackPanel><TextBlock Classes="muted small" Text="Goals met" />
+                        <StackPanel Orientation="Horizontal"><TextBlock Classes="statValue" Text="{Binding Detail.Selected.Score.GoalsMet}" /><TextBlock Classes="statValue muted" Text="{Binding Detail.Selected.Score.GoalsTotal, StringFormat=' / {0}'}" /></StackPanel></StackPanel></Border>
+                      <Border Classes="stat"><StackPanel><TextBlock Classes="muted small" Text="Hard constraints" /><TextBlock Classes="statValue" Text="{Binding Detail.Selected.Score.HardConstraintsMet, Converter={x:Static ctl:Converters.HardConstraints}}" /></StackPanel></Border>
+                      <Border Classes="stat"><StackPanel><TextBlock Classes="muted small" Text="Monitor units" /><TextBlock Classes="statValue" Text="{Binding Detail.Selected.MonitorUnits, StringFormat='{}{0:F0}'}" /></StackPanel></Border>
+                      <Border Classes="stat"><StackPanel><TextBlock Classes="muted small" Text="Iteration" /><TextBlock Classes="statValue" Text="{Binding Detail.Selected.Index, StringFormat='#{0}'}" /></StackPanel></Border>
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+
                 <Border Classes="card" IsVisible="{Binding Detail.Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
                   <StackPanel Spacing="6">
-                    <TextBlock Classes="h2" Text="Draft plan — clinical goals" />
-                    <Grid ColumnDefinitions="28,150,90,110,110,90" Margin="0,4,0,2">
-                      <TextBlock Grid.Column="1" Classes="muted small" Text="Structure" />
-                      <TextBlock Grid.Column="2" Classes="muted small" Text="Metric" />
-                      <TextBlock Grid.Column="3" Classes="muted small" Text="Limit" />
-                      <TextBlock Grid.Column="4" Classes="muted small" Text="Actual" />
-                      <TextBlock Grid.Column="5" Classes="muted small" Text="Margin" />
+                    <TextBlock Classes="h2" Text="Clinical goals" />
+                    <Grid ColumnDefinitions="28,120,150,90,110,110,90" Margin="0,4,0,2">
+                      <TextBlock Grid.Column="1" Classes="muted small" Text="Tier" />
+                      <TextBlock Grid.Column="2" Classes="muted small" Text="Structure" />
+                      <TextBlock Grid.Column="3" Classes="muted small" Text="Metric" />
+                      <TextBlock Grid.Column="4" Classes="muted small" Text="Limit" />
+                      <TextBlock Grid.Column="5" Classes="muted small" Text="Actual" />
+                      <TextBlock Grid.Column="6" Classes="muted small" Text="Margin" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Detail.Goals}">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="domain:GoalEvaluation">
-                          <Grid ColumnDefinitions="28,150,90,110,110,90" Margin="0,2">
-                            <TextBlock Grid.Column="0" Text="{Binding Met, Converter={x:Static ctl:Converters.GoalMark}}" />
-                            <TextBlock Grid.Column="1" Text="{Binding StructureId}" />
-                            <TextBlock Grid.Column="2" Text="{Binding Metric}" />
-                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="3">
+                          <Grid ColumnDefinitions="28,120,150,90,110,110,90" Margin="0,2">
+                            <TextBlock Grid.Column="0" Text="{Binding Met, Converter={x:Static ctl:Converters.GoalMark}}" Foreground="{Binding Met, Converter={x:Static ctl:Converters.MetBrush}}" />
+                            <TextBlock Grid.Column="1" Classes="muted small" VerticalAlignment="Center" Text="{Binding Tier}" />
+                            <TextBlock Grid.Column="2" Text="{Binding StructureId}" />
+                            <TextBlock Grid.Column="3" Text="{Binding Metric}" />
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="3">
                               <TextBlock Text="{Binding Comparator, Converter={x:Static ctl:Converters.Comparator}}" />
                               <TextBlock Text="{Binding Target}" />
                               <TextBlock Text="{Binding Unit}" />
                             </StackPanel>
-                            <TextBlock Grid.Column="4" Text="{Binding Actual, Converter={x:Static ctl:Converters.Number2}}" />
-                            <TextBlock Grid.Column="5" Text="{Binding Margin, Converter={x:Static ctl:Converters.Number2}}" />
+                            <TextBlock Grid.Column="5" Text="{Binding Actual, Converter={x:Static ctl:Converters.Number2}}" />
+                            <TextBlock Grid.Column="6" Text="{Binding Margin, Converter={x:Static ctl:Converters.Number2}}" Foreground="{Binding Met, Converter={x:Static ctl:Converters.MetBrush}}" />
                           </Grid>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding Detail.Dvh, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="Dose-volume histogram" />
+                    <ctl:DvhChart x:Name="Dvh" Dvh="{Binding Detail.Dvh}" Goals="{Binding Detail.Goals}" />
+                    <TextBlock Classes="muted small" Text="● goal limit — green met, red not met" />
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding Detail.Context.QaFindings.Count, FallbackValue=False, Converter={x:Static ctl:Converters.Positive}}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="Automated plan checks" />
+                    <ItemsControl ItemsSource="{Binding Detail.Context.QaFindings}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="contracts:QaFinding">
+                          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,2">
+                            <TextBlock Width="16" Text="{Binding Converter={x:Static ctl:Converters.QaMark}}" Foreground="{Binding Converter={x:Static ctl:Converters.QaBrush}}" />
+                            <TextBlock Width="170" Classes="muted small" VerticalAlignment="Center" Text="{Binding CheckId}" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding Message}" />
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding Detail.Iterations.Count, Converter={x:Static ctl:Converters.Positive}}">
+                  <StackPanel Spacing="6">
+                    <TextBlock Classes="h2" Text="Optimization history" />
+                    <Grid ColumnDefinitions="50,80,80,60,80,*" Margin="0,4,0,2">
+                      <TextBlock Grid.Column="0" Classes="muted small" Text="#" />
+                      <TextBlock Grid.Column="1" Classes="muted small" Text="Score" />
+                      <TextBlock Grid.Column="2" Classes="muted small" Text="Goals" />
+                      <TextBlock Grid.Column="3" Classes="muted small" Text="Hard" />
+                      <TextBlock Grid.Column="4" Classes="muted small" Text="MU" />
+                      <TextBlock Grid.Column="5" Classes="muted small" Text="By" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Detail.Iterations}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="contracts:OptimizationIteration">
+                          <Grid ColumnDefinitions="50,80,80,60,80,*" Margin="0,2">
+                            <TextBlock Grid.Column="0" Text="{Binding Index}" />
+                            <TextBlock Grid.Column="1" Text="{Binding Score.Score, StringFormat='{}{0:F1}'}" />
+                            <StackPanel Grid.Column="2" Orientation="Horizontal"><TextBlock Text="{Binding Score.GoalsMet}" /><TextBlock Text="{Binding Score.GoalsTotal, StringFormat='/{0}'}" /></StackPanel>
+                            <TextBlock Grid.Column="3" Text="{Binding Score.HardConstraintsMet, Converter={x:Static ctl:Converters.GoalMark}}" />
+                            <TextBlock Grid.Column="4" Text="{Binding MonitorUnits, StringFormat='{}{0:F0}'}" />
+                            <TextBlock Grid.Column="5" Classes="muted small" Text="{Binding Actor}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Classes="muted small" Text="{Binding Detail.Selected.Index, StringFormat='The plan in the planning system now is iteration #{0}.'}" />
                   </StackPanel>
                 </Border>
 
@@ -170,58 +221,6 @@
                 </Border>
               </StackPanel>
             </ScrollViewer>
-          </TabItem>
-
-          <!-- Ask about this plan: read-only plan assistant (same view-model as the web panel) -->
-          <TabItem Header="Ask about plan">
-            <DockPanel Margin="0,8,0,0">
-              <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
-                <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Chat.Error}" />
-                <DockPanel IsVisible="{Binding Chat.CanAsk}">
-                  <Button DockPanel.Dock="Right" Classes="primary" Content="Ask" Margin="8,0,0,0" Command="{Binding AskCommand}" IsEnabled="{Binding Chat.CanSend}" />
-                  <TextBox AcceptsReturn="True" Height="56" TextWrapping="Wrap" Text="{Binding Chat.Draft}"
-                           PlaceholderText="Ask why the agents did something, compare iterations, check margins… (no patient identifiers)" />
-                </DockPanel>
-                <TextBlock Classes="muted small" Text="The assistant reads this job's recorded data and cannot change the plan. To change it, use Request changes." />
-              </StackPanel>
-              <ScrollViewer>
-                <StackPanel Spacing="10">
-                  <TextBlock Classes="muted" Text="Select a job to see its conversation." IsVisible="{Binding Chat.JobId, Converter={x:Static ObjectConverters.IsNull}}" />
-                  <ItemsControl ItemsSource="{x:Static client:PlanChatViewModel.ExampleQuestions}" IsVisible="{Binding Chat.CanAsk}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="x:String">
-                        <Button Margin="0,0,6,6" Content="{Binding}" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseExampleCommand}" CommandParameter="{Binding}" />
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <ItemsControl ItemsSource="{Binding Chat.Messages}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="api:ChatMessage">
-                        <Border Classes="card" Margin="0,0,0,8">
-                          <StackPanel Spacing="4">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                              <TextBlock FontWeight="SemiBold" Text="{Binding Author}" />
-                              <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Utc, StringFormat='{}{0:HH:mm}'}" />
-                            </StackPanel>
-                            <TextBlock TextWrapping="Wrap" Text="{Binding Text}" />
-                            <Border Background="{DynamicResource Highlight}" BorderBrush="{DynamicResource Warn}" BorderThickness="3,0,0,0" Padding="8"
-                                    IsVisible="{Binding SuggestedChangeRequest, Converter={x:Static ObjectConverters.IsNotNull}}">
-                              <StackPanel Spacing="4">
-                                <TextBlock Classes="small" FontWeight="SemiBold" Text="Suggested change request (not sent — a reviewer decides)" />
-                                <TextBlock TextWrapping="Wrap" Text="{Binding SuggestedChangeRequest}" />
-                                <Button Content="Use as change-request comment" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseSuggestionCommand}" CommandParameter="{Binding}" />
-                              </StackPanel>
-                            </Border>
-                          </StackPanel>
-                        </Border>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="muted" Text="Plan assistant is looking into it…" IsVisible="{Binding Chat.Busy}" />
-                </StackPanel>
-              </ScrollViewer>
-            </DockPanel>
           </TabItem>
 
           <!-- Imaging: CT, dose and structures in three linked planes -->
@@ -262,6 +261,121 @@
             </DockPanel>
           </TabItem>
         </TabControl>
+
+        <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" />
+
+        <Grid Grid.Column="2" RowDefinitions="2*,8,3*">
+          <!-- Recent plans -->
+          <Border Classes="card" Grid.Row="0">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Content="↻" Command="{Binding RefreshCommand}" ToolTip.Tip="Refresh" />
+                <TextBlock Classes="h2" Text="Recent plans" VerticalAlignment="Center" />
+              </DockPanel>
+              <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,8" IsVisible="{Binding CanStartJobs}">
+                <DockPanel>
+                  <Button DockPanel.Dock="Right" Classes="primary" Content="Start job" Command="{Binding StartJobCommand}" Margin="6,0,0,0" />
+                  <TextBox PlaceholderText="Label (simulator prostate)" Text="{Binding NewJobLabel}" />
+                </DockPanel>
+                <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Jobs.Error}" IsVisible="{Binding Jobs.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+              </StackPanel>
+              <TextBlock DockPanel.Dock="Top" Classes="muted small" Text="No plans yet." IsVisible="{Binding RecentPlans.Count, Converter={x:Static ctl:Converters.Zero}}" />
+              <ListBox x:Name="RecentPlansList" ItemsSource="{Binding RecentPlans}" SelectedItem="{Binding SelectedJob}" Background="Transparent">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="api:JobRecord">
+                    <StackPanel Spacing="2">
+                      <DockPanel>
+                        <Border DockPanel.Dock="Right" Classes="pill" Background="{Binding Status, Converter={x:Static ctl:Converters.StatusBrush}}">
+                          <TextBlock Classes="small" Foreground="White" Text="{Binding Status}" />
+                        </Border>
+                        <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Label}" />
+                      </DockPanel>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Classes="muted small" Text="{Binding UpdatedUtc, Converter={x:Static ctl:Converters.Ago}}" />
+                        <TextBlock Classes="muted small" TextTrimming="CharacterEllipsis" Text="{Binding Phase}" />
+                      </DockPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </Border>
+
+          <GridSplitter Grid.Row="1" Background="Transparent" ResizeDirection="Rows" />
+
+          <!-- Chat: agent activity + plan assistant -->
+          <Border Classes="card" Grid.Row="2">
+            <DockPanel>
+              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+                <CheckBox DockPanel.Dock="Right" Content="Agent activity" IsChecked="{Binding Conversation.ShowActivity}" />
+                <TextBlock Classes="h2" Text="Chat" VerticalAlignment="Center" />
+              </DockPanel>
+              <Border DockPanel.Dock="Top" Background="{DynamicResource Surface2}" CornerRadius="4" Padding="8,4" Margin="0,0,0,6"
+                      IsVisible="{Binding Conversation.LatestActivity, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <TextBlock Classes="small" TextTrimming="CharacterEllipsis" Text="{Binding Conversation.LatestActivity, StringFormat='Now: {0}'}" ToolTip.Tip="{Binding Conversation.LatestActivity}" />
+              </Border>
+
+              <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0">
+                <TextBlock Classes="bad small" TextWrapping="Wrap" Text="{Binding Chat.Error}" IsVisible="{Binding Chat.Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <DockPanel IsVisible="{Binding Chat.CanAsk}">
+                  <Button DockPanel.Dock="Right" Classes="primary" Content="Ask" Margin="8,0,0,0" VerticalAlignment="Stretch" Command="{Binding AskCommand}" IsEnabled="{Binding Chat.CanSend}" />
+                  <TextBox x:Name="ChatInput" AcceptsReturn="True" Height="56" TextWrapping="Wrap" Text="{Binding Chat.Draft}"
+                           PlaceholderText="Ask why the agents did something… (no patient identifiers)" />
+                </DockPanel>
+                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="The assistant reads this job's recorded data and cannot change the plan. To change it, use Request changes." />
+              </StackPanel>
+
+              <ScrollViewer x:Name="ChatScroll">
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="Select a plan to see what the agents are doing and to ask about it." IsVisible="{Binding !HasSelection}" />
+                  <ItemsControl ItemsSource="{Binding Conversation.Items}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ConversationItem">
+                        <Panel>
+                          <!-- Agent activity: one compact line -->
+                          <DockPanel IsVisible="{Binding IsActivity}" Margin="0,1">
+                            <TextBlock DockPanel.Dock="Left" Classes="muted small" Width="58" Text="{Binding Time}" />
+                            <TextBlock DockPanel.Dock="Left" Classes="small" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Margin="0,0,6,0" Text="{Binding Author}" />
+                            <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding Text}" />
+                          </DockPanel>
+                          <!-- Question or answer: a bubble -->
+                          <Border IsVisible="{Binding IsMessage}" Classes="bubble" Classes.answer="{Binding IsAnswer}" Margin="0,4">
+                            <StackPanel Spacing="4">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Author}" />
+                                <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding Time}" />
+                              </StackPanel>
+                              <SelectableTextBlock TextWrapping="Wrap" Text="{Binding Text}" />
+                              <Border Background="{DynamicResource Highlight}" BorderBrush="{DynamicResource Warn}" BorderThickness="3,0,0,0" Padding="8"
+                                      IsVisible="{Binding Suggestion, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Spacing="4">
+                                  <TextBlock Classes="small" FontWeight="SemiBold" Text="Suggested change request (not sent — a reviewer decides)" />
+                                  <TextBlock TextWrapping="Wrap" Text="{Binding Suggestion}" />
+                                  <Button Content="Use as change-request comment" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseSuggestionCommand}" CommandParameter="{Binding Message}" />
+                                </StackPanel>
+                              </Border>
+                            </StackPanel>
+                          </Border>
+                        </Panel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock Classes="muted" Text="Plan assistant is looking into it…" IsVisible="{Binding Chat.Busy}" />
+                  <ItemsControl ItemsSource="{x:Static client:PlanChatViewModel.ExampleQuestions}" IsVisible="{Binding Chat.CanAsk}" Margin="0,6,0,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="x:String">
+                        <Button Classes="chip" Margin="0,0,6,6" HorizontalContentAlignment="Left" Command="{Binding #Root.((vm:MainViewModel)DataContext).UseExampleCommand}" CommandParameter="{Binding}">
+                          <TextBlock TextWrapping="Wrap" Text="{Binding}" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </ScrollViewer>
+            </DockPanel>
+          </Border>
+        </Grid>
       </Grid>
     </Grid>
   </DockPanel>
